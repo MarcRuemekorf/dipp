@@ -1,0 +1,4 @@
+pnpm-lock.yaml
+lib/supabase/database.types.ts
+supabase/config.jsonc
+.trigger

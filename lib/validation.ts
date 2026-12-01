@@ -1,0 +1,45 @@
+import { z } from "zod";
+
+export const wishlistSchema = z.object({
+  name: z.string().trim().min(1, "Give your list a name").max(80),
+});
+
+export const addItemSchema = z.object({
+  wishlistId: z.uuid(),
+  url: z.url({ protocol: /^https?$/, error: "Paste a link that starts with http(s)://" }).trim(),
+});
+
+export const PERCENT_PRESETS = [5, 10, 15, 20] as const;
+
+export const alertSchema = z.discriminatedUnion("type", [
+  z.object({
+    itemId: z.uuid(),
+    type: z.literal("target"),
+    threshold: z.coerce.number().positive("Enter a price above €0").max(1_000_000),
+    enabled: z.coerce.boolean(),
+    email: z.coerce.boolean(),
+  }),
+  z.object({
+    itemId: z.uuid(),
+    type: z.literal("percent"),
+    threshold: z.coerce.number().min(1, "At least 1%").max(99, "At most 99%"),
+    enabled: z.coerce.boolean(),
+    email: z.coerce.boolean(),
+  }),
+]);
+
+export const notificationSettingsSchema = z.object({
+  emailAlerts: z.boolean(),
+  dailyDigest: z.boolean(),
+});
+
+/** What a scraper must produce before we trust it. */
+export const scrapedProductSchema = z.object({
+  name: z.string().trim().min(1).max(300),
+  price: z.number().nonnegative().max(1_000_000),
+  currency: z.literal("EUR", { error: "Only EUR prices are supported" }),
+  imageUrl: z.url().optional(),
+});
+
+export type ScrapedProduct = z.infer<typeof scrapedProductSchema>;
+export type AlertInput = z.infer<typeof alertSchema>;
