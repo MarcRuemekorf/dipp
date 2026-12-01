@@ -4,3 +4,8 @@ allowBuilds:
   esbuild: true
   supabase: true
   "@depot/cli": false
+permissions:
+  "@trigger.dev/sdk":
+    skills: false
+  trigger.dev:
+    skills: false
