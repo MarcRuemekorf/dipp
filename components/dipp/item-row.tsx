@@ -14,6 +14,7 @@ export function ItemRow({ item, subtitle }: { item: ItemView; subtitle?: string 
           {item.name}
         </Link>
         <span className="text-caption text-muted">{subtitle ?? item.shop}</span>
+        {item.note && <span className="text-caption text-ink-soft">Note: {item.note}</span>}
       </div>
       <div className="flex flex-[0_0_150px] flex-col items-start gap-1">
         <PriceTag value={item.price} size="sm" />

@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { alertTriggerPrice } from "@/lib/alerts/evaluate";
 import { formatPercent, formatPrice, percentChange, toNumber } from "@/lib/money";
+import { SHARE_TOKEN_PATTERN } from "@/lib/share";
 import { createClient } from "@/lib/supabase/server";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -16,12 +17,13 @@ export const getCurrentUser = cache(async () => {
 });
 
 const ITEM_FIELDS =
-  "id, added_price, added_at, product:products!inner(id, url, shop, name, image_url, current_price, previous_price, price_changed_at, last_checked_at), alert:alerts(id, type, threshold, base_price, enabled, email)";
+  "id, added_price, added_at, note, product:products!inner(id, url, shop, name, image_url, current_price, previous_price, price_changed_at, last_checked_at), alert:alerts(id, type, threshold, base_price, enabled, email)";
 
 type ItemRow = {
   id: string;
   added_price: number | string;
   added_at: string;
+  note: string | null;
   product: {
     id: string;
     url: string;
@@ -70,6 +72,7 @@ function toItemView(row: ItemRow) {
     price,
     addedPrice,
     addedAt: row.added_at,
+    note: row.note,
     lastCheckedAt: row.product.last_checked_at,
     pct: percentChange(addedPrice, price),
     droppedToday,
@@ -107,13 +110,13 @@ export async function getOverview() {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("wishlists")
-    .select(`id, name, created_at, items(${ITEM_FIELDS})`)
+    .select(`id, name, created_at, share_token, items(${ITEM_FIELDS})`)
     .order("created_at", { ascending: true });
   if (error) throw error;
 
   const lists = data.map((list) => {
     const items = (list.items as unknown as ItemRow[]).map(toItemView);
-    return { id: list.id, name: list.name, items, ...summarize(items) };
+    return { id: list.id, name: list.name, shared: list.share_token !== null, items, ...summarize(items) };
   });
   const dropsToday = lists
     .flatMap((list) => list.items.filter((i) => i.droppedToday).map((item) => ({ ...item, listName: list.name })))
@@ -130,7 +133,7 @@ export async function getWishlist(id: string, filter: ListFilter = "all", sort: 
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("wishlists")
-    .select(`id, name, items(${ITEM_FIELDS})`)
+    .select(`id, name, share_token, items(${ITEM_FIELDS})`)
     .eq("id", id)
     .maybeSingle();
   if (error) throw error;
@@ -143,7 +146,7 @@ export async function getWishlist(id: string, filter: ListFilter = "all", sort: 
       sort === "price" ? a.price - b.price : sort === "recent" ? b.addedAt.localeCompare(a.addedAt) : a.pct - b.pct,
     );
 
-  return { id: data.id, name: data.name, items, ...summarize(all) };
+  return { id: data.id, name: data.name, shareToken: data.share_token, items, ...summarize(all) };
 }
 
 export async function getItem(id: string) {
@@ -252,4 +255,50 @@ export async function searchItems(q: string) {
     ...toItemView(row as unknown as ItemRow),
     listName: (row.wishlist as { name: string }).name,
   }));
+}
+
+type SharedListRow = {
+  name: string;
+  last_checked_at: string | null;
+  items: {
+    id: string;
+    name: string;
+    shop: string;
+    url: string;
+    image_url: string | null;
+    price: number | string;
+    added_price: number | string;
+    note: string | null;
+  }[];
+};
+
+/**
+ * A shared list as a guest sees it. No sign-in needed: shared_list() returns
+ * only what the share dialog promises, so this never touches the tables.
+ */
+export async function getSharedList(token: string) {
+  if (!SHARE_TOKEN_PATTERN.test(token)) notFound();
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("shared_list", { p_token: token });
+  if (error) throw error;
+  if (!data) notFound();
+
+  const list = data as unknown as SharedListRow;
+  return {
+    name: list.name,
+    lastCheckedAt: list.last_checked_at,
+    items: list.items.map((item) => {
+      const price = toNumber(item.price)!;
+      return {
+        id: item.id,
+        name: item.name,
+        shop: item.shop,
+        url: item.url,
+        imageUrl: item.image_url,
+        price,
+        pct: percentChange(toNumber(item.added_price)!, price),
+        note: item.note,
+      };
+    }),
+  };
 }

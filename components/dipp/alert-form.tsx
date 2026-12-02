@@ -51,7 +51,7 @@ export function AlertForm({
   const pctPrice = Math.round(price * (1 - pct / 100));
 
   return (
-    <Panel id="alert" aria-labelledby="alert-h" className="flex flex-[1_1_340px] flex-col gap-5">
+    <Panel id="alert" aria-labelledby="alert-h" className="flex flex-col gap-5">
       <form action={action} className="contents">
         <input type="hidden" name="itemId" value={itemId} />
         <input type="hidden" name="type" value={type} />

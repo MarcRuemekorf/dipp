@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Link2 } from "lucide-react";
 import { Suspense } from "react";
 import { AddItemForm } from "@/components/dipp/add-item-form";
 import { Breadcrumbs } from "@/components/dipp/breadcrumbs";
@@ -54,9 +55,15 @@ async function List({ params, searchParams }: PageProps<"/lists/[id]">) {
             {list.saved > 0 && (
               <span className="font-semibold text-drop tabular-nums">{formatPrice(list.saved)} saved on drops</span>
             )}
+            {list.shareToken && (
+              <span className="inline-flex items-center gap-1.5">
+                <Link2 aria-hidden className="size-[15px]" />
+                Shared by link
+              </span>
+            )}
           </>
         }
-        actions={<ListMenu wishlistId={list.id} name={list.name} />}
+        actions={<ListMenu wishlistId={list.id} name={list.name} shareToken={list.shareToken} />}
       />
 
       <AddItemForm wishlistId={list.id} />

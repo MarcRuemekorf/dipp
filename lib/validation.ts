@@ -9,6 +9,11 @@ export const addItemSchema = z.object({
   url: z.url({ protocol: /^https?$/, error: "Paste a link that starts with http(s)://" }).trim(),
 });
 
+export const itemNoteSchema = z.object({
+  itemId: z.uuid(),
+  note: z.string().trim().max(280, "Keep the note under 280 characters"),
+});
+
 export const PERCENT_PRESETS = [5, 10, 15, 20] as const;
 
 export const alertSchema = z.discriminatedUnion("type", [

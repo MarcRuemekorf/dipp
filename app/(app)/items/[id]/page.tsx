@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { removeItem } from "@/app/actions";
 import { AlertForm } from "@/components/dipp/alert-form";
 import { Breadcrumbs } from "@/components/dipp/breadcrumbs";
+import { ItemNoteForm } from "@/components/dipp/item-note-form";
 import { Panel, SectionTitle, Stat, Thumb } from "@/components/dipp/panel";
 import { PageSkeleton } from "@/components/dipp/page-skeleton";
 import { PriceHistoryChart } from "@/components/dipp/price-history-chart";
@@ -93,21 +94,24 @@ async function Item({ params }: PageProps<"/items/[id]">) {
           </Panel>
         </div>
 
-        <AlertForm
-          itemId={item.id}
-          price={item.price}
-          lowest={item.lowest}
-          alert={
-            item.alert
-              ? {
-                  type: item.alert.type,
-                  threshold: item.alert.threshold,
-                  enabled: item.alert.enabled,
-                  email: item.alert.email,
-                }
-              : null
-          }
-        />
+        <div className="flex flex-[1_1_340px] flex-col gap-6">
+          <AlertForm
+            itemId={item.id}
+            price={item.price}
+            lowest={item.lowest}
+            alert={
+              item.alert
+                ? {
+                    type: item.alert.type,
+                    threshold: item.alert.threshold,
+                    enabled: item.alert.enabled,
+                    email: item.alert.email,
+                  }
+                : null
+            }
+          />
+          <ItemNoteForm itemId={item.id} note={item.note} />
+        </div>
       </div>
     </div>
   );

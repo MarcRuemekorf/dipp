@@ -1,6 +1,6 @@
 "use client";
 
-import { Ellipsis, Trash2 } from "lucide-react";
+import { Ellipsis, Link2, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { deleteWishlist } from "@/app/actions";
 import { Button } from "@/components/ui/button";
@@ -18,12 +18,25 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { ShareListDialog } from "./share-list-dialog";
 
-export function ListMenu({ wishlistId, name }: { wishlistId: string; name: string }) {
+export function ListMenu({
+  wishlistId,
+  name,
+  shareToken,
+}: {
+  wishlistId: string;
+  name: string;
+  shareToken: string | null;
+}) {
   const [confirming, setConfirming] = useState(false);
+  const [sharing, setSharing] = useState(false);
 
   return (
     <>
+      <Button variant="secondary" onClick={() => setSharing(true)}>
+        Share list
+      </Button>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="secondary" size="icon" aria-label="More options">
@@ -31,12 +44,24 @@ export function ListMenu({ wishlistId, name }: { wishlistId: string; name: strin
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          <DropdownMenuItem onSelect={() => setSharing(true)}>
+            <Link2 aria-hidden />
+            Share list
+          </DropdownMenuItem>
           <DropdownMenuItem variant="destructive" onSelect={() => setConfirming(true)}>
             <Trash2 aria-hidden />
             Delete list
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+
+      <ShareListDialog
+        wishlistId={wishlistId}
+        name={name}
+        shareToken={shareToken}
+        open={sharing}
+        onOpenChange={setSharing}
+      />
 
       <Dialog open={confirming} onOpenChange={setConfirming}>
         <DialogContent showCloseButton={false}>

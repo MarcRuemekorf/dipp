@@ -1,5 +1,6 @@
 "use server";
 
+import { randomBytes } from "node:crypto";
 import { refresh } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -10,7 +11,13 @@ import { fetchProduct, FetchBlockedError } from "@/lib/pricing/fetch-product";
 import { normalizeProductUrl, shopFromUrl } from "@/lib/pricing/normalize-url";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { addItemSchema, alertSchema, notificationSettingsSchema, wishlistSchema } from "@/lib/validation";
+import {
+  addItemSchema,
+  alertSchema,
+  itemNoteSchema,
+  notificationSettingsSchema,
+  wishlistSchema,
+} from "@/lib/validation";
 
 export type ActionState = { ok?: boolean; error?: string; message?: string } | null;
 
@@ -69,6 +76,26 @@ export async function deleteWishlist(formData: FormData) {
   const { error } = await supabase.from("wishlists").delete().eq("id", id);
   if (error) throw error;
   redirect("/");
+}
+
+/**
+ * Turn link sharing on (a fresh token) or off (no token, so the old link dies).
+ * Returns the token so the share dialog can show the link right away.
+ */
+export async function setListSharing(wishlistId: string, shared: boolean) {
+  await getCurrentUser();
+  const id = z.uuid().parse(wishlistId);
+  const supabase = await createClient();
+  const token = shared ? randomBytes(10).toString("hex") : null;
+  const { data, error } = await supabase
+    .from("wishlists")
+    .update({ share_token: token })
+    .eq("id", id)
+    .select("share_token")
+    .single();
+  if (error) throw error;
+  refresh();
+  return data.share_token;
 }
 
 // ---------------------------------------------------------------------------
@@ -148,6 +175,25 @@ export async function removeItem(formData: FormData) {
   const { data, error } = await supabase.from("items").delete().eq("id", id).select("wishlist_id").maybeSingle();
   if (error) throw error;
   redirect(data ? `/lists/${data.wishlist_id}` : "/");
+}
+
+export async function saveItemNote(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await getCurrentUser();
+  const parsed = itemNoteSchema.safeParse({ itemId: formData.get("itemId"), note: formData.get("note") });
+  if (!parsed.success) return { error: firstIssue(parsed.error) };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("items")
+    .update({ note: parsed.data.note || null })
+    .eq("id", parsed.data.itemId)
+    .select("id")
+    .maybeSingle();
+  if (error) return { error: "Couldn't save the note. Try again." };
+  if (!data) return { error: "That item doesn't exist." };
+
+  refresh();
+  return { ok: true, message: "Note saved" };
 }
 
 // ---------------------------------------------------------------------------

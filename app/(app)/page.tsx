@@ -89,6 +89,7 @@ async function Overview() {
                 <div className="flex flex-wrap gap-2">
                   {list.drops > 0 && <Tag tone="drop">{list.dropsLabel}</Tag>}
                   <Tag>{list.alertsLabel}</Tag>
+                  {list.shared && <Tag>Shared</Tag>}
                 </div>
               </Link>
             ))}

@@ -45,14 +45,14 @@ isOneToOne: true
                   ]
                 },"items": {
                   Row: {
-                    "added_at": string,"added_price": number,"id": string,"product_id": string,"wishlist_id": string
+                    "added_at": string,"added_price": number,"id": string,"note": string | null,"product_id": string,"wishlist_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "added_at"?: string,"added_price": number,"id"?: string,"product_id": string,"wishlist_id": string
+                    "added_at"?: string,"added_price": number,"id"?: string,"note"?: string | null,"product_id": string,"wishlist_id": string
                   }
                   Update: {
-                    "added_at"?: string,"added_price"?: number,"id"?: string,"product_id"?: string,"wishlist_id"?: string
+                    "added_at"?: string,"added_price"?: number,"id"?: string,"note"?: string | null,"product_id"?: string,"wishlist_id"?: string
                   }
                   Relationships: [
                     {
@@ -139,14 +139,14 @@ isOneToOne: false
                   ]
                 },"wishlists": {
                   Row: {
-                    "created_at": string,"id": string,"name": string,"user_id": string
+                    "created_at": string,"id": string,"name": string,"share_token": string | null,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"id"?: string,"name": string,"user_id"?: string
+                    "created_at"?: string,"id"?: string,"name": string,"share_token"?: string | null,"user_id"?: string
                   }
                   Update: {
-                    "created_at"?: string,"id"?: string,"name"?: string,"user_id"?: string
+                    "created_at"?: string,"id"?: string,"name"?: string,"share_token"?: string | null,"user_id"?: string
                   }
                   Relationships: [
                     
@@ -162,6 +162,9 @@ isOneToOne: false
                            },
 "owns_wishlist":
 { Args: { "p_wishlist_id": string }; Returns: boolean
+                           },
+"shared_list":
+{ Args: { "p_token": string }; Returns: Json
                            },
 "tracks_product":
 { Args: { "p_product_id": string }; Returns: boolean
