@@ -20,6 +20,7 @@
   --color-target: #a3360a;
   --color-target-line: #c2410c; /* dashed target line in charts */
   --color-target-soft: rgb(194 65 12 / 0.1);
+  --color-danger: #b42318; /* destructive menu items */
 
   --radius-panel: 20px;
   --radius-inner: 12px;

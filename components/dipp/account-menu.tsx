@@ -1,13 +1,11 @@
 "use client";
 
-import { LogOut } from "lucide-react";
 import { signOut } from "@/app/actions";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
@@ -26,11 +24,9 @@ export function AccountMenu({ email }: { email: string }) {
       >
         {initials(email)}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-56">
-        <DropdownMenuLabel className="text-caption font-normal text-muted">{email}</DropdownMenuLabel>
-        <DropdownMenuSeparator />
+      <DropdownMenuContent align="end" className="w-65">
+        <DropdownMenuLabel className="mb-1 truncate border-b border-hairline px-3.5 pt-2.5 pb-3">{email}</DropdownMenuLabel>
         <DropdownMenuItem onSelect={() => signOut()}>
-          <LogOut aria-hidden />
           Sign out
         </DropdownMenuItem>
       </DropdownMenuContent>

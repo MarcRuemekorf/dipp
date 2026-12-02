@@ -1,6 +1,6 @@
 "use client";
 
-import { Ellipsis, Link2, Pencil, Trash2 } from "lucide-react";
+import { Ellipsis } from "lucide-react";
 import { useState } from "react";
 import { deleteWishlist } from "@/app/actions";
 import { Button } from "@/components/ui/button";
@@ -47,15 +47,12 @@ export function ListMenu({
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem onSelect={() => setRenaming(true)}>
-            <Pencil aria-hidden />
             Rename list
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setSharing(true)}>
-            <Link2 aria-hidden />
             Share list
           </DropdownMenuItem>
           <DropdownMenuItem variant="destructive" onSelect={() => setConfirming(true)}>
-            <Trash2 aria-hidden />
             Delete list
           </DropdownMenuItem>
         </DropdownMenuContent>

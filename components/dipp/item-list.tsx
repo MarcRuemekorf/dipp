@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowUpToLine, ChevronDown, ChevronUp, Ellipsis, ExternalLink, GripVertical, Trash2 } from "lucide-react";
+import { Ellipsis, GripVertical } from "lucide-react";
 import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { moveItems, removeItems, reorderItems, restoreItems } from "@/app/actions";
@@ -135,7 +135,7 @@ export function ItemList({
               <DropdownMenuTrigger asChild>
                 <Button className="bg-surface text-ink hover:bg-surface-soft">Move to list</Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
+              <DropdownMenuContent align="end" className="w-60">
                 {otherLists.map((list) => (
                   <DropdownMenuItem key={list.id} onSelect={() => move(selectedIds, list)}>
                     {list.name}
@@ -231,7 +231,6 @@ export function ItemList({
                   <DropdownMenuContent align="end" className="w-60">
                     <DropdownMenuItem asChild>
                       <Link href={`/items/${item.id}`} className="no-underline">
-                        <ExternalLink aria-hidden />
                         Open item
                       </Link>
                     </DropdownMenuItem>
@@ -241,21 +240,18 @@ export function ItemList({
                           disabled={isFirst}
                           onSelect={() => saveOrder(moveTo(optimisticOrder, item.id, 0), item.id, "Moved to the top")}
                         >
-                          <ArrowUpToLine aria-hidden />
                           Move to top
                         </DropdownMenuItem>
                         <DropdownMenuItem
                           disabled={isFirst}
                           onSelect={() => saveOrder(moveBy(optimisticOrder, item.id, -1), item.id)}
                         >
-                          <ChevronUp aria-hidden />
                           Move up
                         </DropdownMenuItem>
                         <DropdownMenuItem
                           disabled={isLast}
                           onSelect={() => saveOrder(moveBy(optimisticOrder, item.id, 1), item.id)}
                         >
-                          <ChevronDown aria-hidden />
                           Move down
                         </DropdownMenuItem>
                       </>
@@ -265,7 +261,7 @@ export function ItemList({
                       <DropdownMenuSub>
                         <DropdownMenuSubTrigger>Move to list</DropdownMenuSubTrigger>
                         <DropdownMenuSubContent>
-                          <DropdownMenuLabel className="text-caption font-normal text-muted">Move to</DropdownMenuLabel>
+                          <DropdownMenuLabel>Move to</DropdownMenuLabel>
                           {otherLists.map((list) => (
                             <DropdownMenuItem key={list.id} onSelect={() => move([item.id], list)}>
                               {list.name}
@@ -275,7 +271,6 @@ export function ItemList({
                       </DropdownMenuSub>
                     )}
                     <DropdownMenuItem variant="destructive" onSelect={() => remove(item.id)}>
-                      <Trash2 aria-hidden />
                       Remove from list
                     </DropdownMenuItem>
                   </DropdownMenuContent>
