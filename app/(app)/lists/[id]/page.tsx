@@ -3,7 +3,7 @@ import { Link2 } from "lucide-react";
 import { Suspense } from "react";
 import { AddItemForm } from "@/components/dipp/add-item-form";
 import { Breadcrumbs } from "@/components/dipp/breadcrumbs";
-import { ItemRow } from "@/components/dipp/item-row";
+import { ItemList } from "@/components/dipp/item-list";
 import { ListMenu } from "@/components/dipp/list-menu";
 import { PageHeader } from "@/components/dipp/panel";
 import { PageSkeleton } from "@/components/dipp/page-skeleton";
@@ -30,14 +30,14 @@ async function List({ params, searchParams }: PageProps<"/lists/[id]">) {
   const { id } = await params;
   const query = await searchParams;
   const filter = (FILTERS.find((f) => f.id === query.filter)?.id ?? "all") as ListFilter;
-  const sort = (["drop", "price", "recent"].includes(String(query.sort)) ? query.sort : "drop") as ListSort;
+  const sort = (["drop", "price", "recent"].includes(String(query.sort)) ? query.sort : "manual") as ListSort;
   const list = await getWishlist(id, filter, sort);
   const counts: Record<ListFilter, number> = { all: list.count, drop: list.drops, alert: list.alerts };
 
   const hrefFor = (f: ListFilter) => {
     const next = new URLSearchParams();
     if (f !== "all") next.set("filter", f);
-    if (sort !== "drop") next.set("sort", sort);
+    if (sort !== "manual") next.set("sort", sort);
     const qs = next.toString();
     return `/lists/${list.id}${qs ? `?${qs}` : ""}`;
   };
@@ -88,11 +88,13 @@ async function List({ params, searchParams }: PageProps<"/lists/[id]">) {
           </div>
 
           {list.items.length > 0 ? (
-            <ul className="overflow-hidden rounded-panel bg-surface">
-              {list.items.map((item) => (
-                <ItemRow key={item.id} item={item} />
-              ))}
-            </ul>
+            <ItemList
+              wishlistId={list.id}
+              items={list.items}
+              order={list.order}
+              otherLists={list.otherLists}
+              canReorder={sort === "manual"}
+            />
           ) : (
             <p className="rounded-panel bg-surface p-6 text-body text-muted">No items match this filter.</p>
           )}

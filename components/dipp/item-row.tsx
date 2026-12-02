@@ -1,13 +1,34 @@
 import Link from "next/link";
 import { Bell, ChevronRight } from "lucide-react";
 import type { ItemView } from "@/lib/data";
+import { cn } from "@/lib/utils";
 import { Thumb } from "./panel";
 import { ChangeTag, PriceTag } from "./price-tag";
 
-export function ItemRow({ item, subtitle }: { item: ItemView; subtitle?: string }) {
+/**
+ * One item in a list. `leading` holds row controls before the image (drag
+ * handle, checkbox); `menu` replaces the plain "open" chevron.
+ */
+export function ItemRow({
+  item,
+  subtitle,
+  leading,
+  menu,
+  className,
+  ...props
+}: {
+  item: ItemView;
+  subtitle?: string;
+  leading?: React.ReactNode;
+  menu?: React.ReactNode;
+} & React.ComponentProps<"li">) {
   const href = `/items/${item.id}`;
   return (
-    <li className="flex flex-wrap items-center gap-4 border-b border-hairline px-5 py-4 last:border-b-0">
+    <li
+      className={cn("flex flex-wrap items-center gap-4 border-b border-hairline px-5 py-4 last:border-b-0", className)}
+      {...props}
+    >
+      {leading && <div className="-ml-2 flex items-center gap-1">{leading}</div>}
       <Thumb src={item.imageUrl} />
       <div className="flex min-w-0 flex-[1_1_220px] flex-col gap-1">
         <Link href={href} className="text-body font-semibold text-ink no-underline">
@@ -32,13 +53,15 @@ export function ItemRow({ item, subtitle }: { item: ItemView; subtitle?: string 
           </Link>
         )}
       </div>
-      <Link
-        href={href}
-        aria-label={`Open ${item.name}`}
-        className="flex size-11 items-center justify-center rounded-control text-muted"
-      >
-        <ChevronRight aria-hidden className="size-[18px]" />
-      </Link>
+      {menu ?? (
+        <Link
+          href={href}
+          aria-label={`Open ${item.name}`}
+          className="flex size-11 items-center justify-center rounded-control text-muted"
+        >
+          <ChevronRight aria-hidden className="size-[18px]" />
+        </Link>
+      )}
     </li>
   );
 }

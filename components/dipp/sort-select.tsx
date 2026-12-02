@@ -4,6 +4,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const OPTIONS = [
+  { value: "manual", label: "My order" },
   { value: "drop", label: "Biggest drop" },
   { value: "price", label: "Lowest price" },
   { value: "recent", label: "Recently added" },
@@ -16,7 +17,7 @@ export function SortSelect({ value }: { value: string }) {
 
   function onChange(next: string) {
     const params = new URLSearchParams(searchParams);
-    if (next === "drop") params.delete("sort");
+    if (next === "manual") params.delete("sort");
     else params.set("sort", next);
     const qs = params.toString();
     router.replace(`${pathname}${qs ? `?${qs}` : ""}`, { scroll: false });

@@ -1,6 +1,6 @@
 "use client";
 
-import { Ellipsis, Link2, Trash2 } from "lucide-react";
+import { Ellipsis, Link2, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { deleteWishlist } from "@/app/actions";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { RenameListDialog } from "./rename-list-dialog";
 import { ShareListDialog } from "./share-list-dialog";
 
 export function ListMenu({
@@ -31,6 +32,7 @@ export function ListMenu({
 }) {
   const [confirming, setConfirming] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [renaming, setRenaming] = useState(false);
 
   return (
     <>
@@ -39,11 +41,15 @@ export function ListMenu({
       </Button>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="secondary" size="icon" aria-label="More options">
+          <Button variant="secondary" size="icon" aria-label="List options">
             <Ellipsis aria-hidden />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          <DropdownMenuItem onSelect={() => setRenaming(true)}>
+            <Pencil aria-hidden />
+            Rename list
+          </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setSharing(true)}>
             <Link2 aria-hidden />
             Share list
@@ -54,6 +60,8 @@ export function ListMenu({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+
+      <RenameListDialog wishlistId={wishlistId} name={name} open={renaming} onOpenChange={setRenaming} />
 
       <ShareListDialog
         wishlistId={wishlistId}

@@ -15,6 +15,8 @@ import {
   addItemSchema,
   alertSchema,
   itemNoteSchema,
+  itemSnapshotSchema,
+  type ItemSnapshot,
   notificationSettingsSchema,
   wishlistSchema,
 } from "@/lib/validation";
@@ -22,6 +24,20 @@ import {
 export type ActionState = { ok?: boolean; error?: string; message?: string } | null;
 
 const firstIssue = (error: z.ZodError) => error.issues[0]?.message ?? "Something doesn't look right";
+
+type Supabase = Awaited<ReturnType<typeof createClient>>;
+
+/** The position after a list's last item: new and moved items go to the end. */
+async function nextPosition(supabase: Supabase, wishlistId: string) {
+  const { data } = await supabase
+    .from("items")
+    .select("position")
+    .eq("wishlist_id", wishlistId)
+    .order("position", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  return (data?.position ?? -1) + 1;
+}
 
 /** Reuse a product's stored price if it was checked this recently. */
 const FRESH_MS = 6 * 60 * 60 * 1000;
@@ -76,6 +92,27 @@ export async function deleteWishlist(formData: FormData) {
   const { error } = await supabase.from("wishlists").delete().eq("id", id);
   if (error) throw error;
   redirect("/");
+}
+
+export async function renameWishlist(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await getCurrentUser();
+  const id = z.uuid().safeParse(formData.get("wishlistId"));
+  const parsed = wishlistSchema.safeParse({ name: formData.get("name") });
+  if (!id.success) return { error: "That list doesn't exist." };
+  if (!parsed.success) return { error: firstIssue(parsed.error) };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("wishlists")
+    .update({ name: parsed.data.name })
+    .eq("id", id.data)
+    .select("id")
+    .maybeSingle();
+  if (error) return { error: "Couldn't rename the list. Try again." };
+  if (!data) return { error: "That list doesn't exist." };
+
+  refresh();
+  return { ok: true, message: "List renamed" };
 }
 
 /**
@@ -158,9 +195,12 @@ export async function addItem(_prev: ActionState, formData: FormData): Promise<A
     await admin.from("price_points").insert({ product_id: product.id, price, checked_at: now });
   }
 
-  const { error: insertError } = await supabase
-    .from("items")
-    .insert({ wishlist_id: list.id, product_id: productId!, added_price: price! });
+  const { error: insertError } = await supabase.from("items").insert({
+    wishlist_id: list.id,
+    product_id: productId!,
+    added_price: price!,
+    position: await nextPosition(supabase, list.id),
+  });
   if (insertError?.code === "23505") return { error: "That item is already on this list." };
   if (insertError) throw insertError;
 
@@ -194,6 +234,100 @@ export async function saveItemNote(_prev: ActionState, formData: FormData): Prom
 
   refresh();
   return { ok: true, message: "Note saved" };
+}
+
+/** Save "My order": the list's item ids, most wanted first. */
+export async function reorderItems(wishlistId: string, itemIds: string[]) {
+  await getCurrentUser();
+  const parsed = z.object({ wishlistId: z.uuid(), itemIds: z.array(z.uuid()).max(500) }).parse({ wishlistId, itemIds });
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("reorder_items", {
+    p_wishlist_id: parsed.wishlistId,
+    p_item_ids: parsed.itemIds,
+  });
+  if (error) throw error;
+  refresh();
+}
+
+const SNAPSHOT_FIELDS =
+  "id, wishlist_id, product_id, added_price, added_at, note, position, alert:alerts(type, threshold, base_price, enabled, email, last_triggered_price)";
+
+type MoveResult = { ok: true; snapshots: ItemSnapshot[] } | { ok: false; error: string };
+
+/** Rows as they are now, so the caller can undo what comes next. RLS limits this to the user's own items. */
+async function snapshotItems(supabase: Supabase, itemIds: string[]) {
+  const { data, error } = await supabase.from("items").select(SNAPSHOT_FIELDS).in("id", itemIds);
+  if (error) throw error;
+  return data as unknown as ItemSnapshot[];
+}
+
+/** Move items to the end of another list. Returns snapshots for undo. */
+export async function moveItems(itemIds: string[], toWishlistId: string): Promise<MoveResult> {
+  await getCurrentUser();
+  const parsed = z.object({ itemIds: z.array(z.uuid()).min(1).max(500), to: z.uuid() }).parse({
+    itemIds,
+    to: toWishlistId,
+  });
+  const supabase = await createClient();
+  const snapshots = await snapshotItems(supabase, parsed.itemIds);
+  // Keep their relative order, after whatever the target list already has.
+  const ordered = [...snapshots].sort((a, b) => a.position - b.position);
+  const start = await nextPosition(supabase, parsed.to);
+  for (const [i, item] of ordered.entries()) {
+    const { error } = await supabase
+      .from("items")
+      .update({ wishlist_id: parsed.to, position: start + i })
+      .eq("id", item.id);
+    if (error?.code === "23505") {
+      if (item !== ordered[0]) await restoreItems(ordered.slice(0, ordered.indexOf(item)));
+      return { ok: false, error: "That list already has one of these items." };
+    }
+    if (error) throw error;
+  }
+  refresh();
+  return { ok: true, snapshots };
+}
+
+/** Remove items from their list. Returns snapshots for undo. */
+export async function removeItems(itemIds: string[]): Promise<MoveResult> {
+  await getCurrentUser();
+  const ids = z.array(z.uuid()).min(1).max(500).parse(itemIds);
+  const supabase = await createClient();
+  const snapshots = await snapshotItems(supabase, ids);
+  const { error } = await supabase.from("items").delete().in("id", ids);
+  if (error) throw error;
+  refresh();
+  return { ok: true, snapshots };
+}
+
+/**
+ * Undo a move or remove: put items back exactly as snapshotted, alerts too.
+ * Notifications an item had before removal are gone (they cascade).
+ */
+export async function restoreItems(snapshots: ItemSnapshot[]) {
+  await getCurrentUser();
+  const rows = z.array(itemSnapshotSchema).min(1).max(500).parse(snapshots);
+  const supabase = await createClient();
+  const { error } = await supabase.from("items").upsert(
+    rows.map((r) => ({
+      id: r.id,
+      wishlist_id: r.wishlist_id,
+      product_id: r.product_id,
+      added_price: r.added_price,
+      added_at: r.added_at,
+      note: r.note,
+      position: r.position,
+    })),
+    { onConflict: "id" },
+  );
+  if (error) throw error;
+
+  const alerts = rows.flatMap((r) => (r.alert ? [{ ...r.alert, item_id: r.id }] : []));
+  if (alerts.length > 0) {
+    const { error: alertError } = await supabase.from("alerts").upsert(alerts, { onConflict: "item_id" });
+    if (alertError) throw alertError;
+  }
+  refresh();
 }
 
 // ---------------------------------------------------------------------------

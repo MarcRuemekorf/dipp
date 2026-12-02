@@ -17,13 +17,14 @@ export const getCurrentUser = cache(async () => {
 });
 
 const ITEM_FIELDS =
-  "id, added_price, added_at, note, product:products!inner(id, url, shop, name, image_url, current_price, previous_price, price_changed_at, last_checked_at), alert:alerts(id, type, threshold, base_price, enabled, email)";
+  "id, added_price, added_at, note, position, product:products!inner(id, url, shop, name, image_url, current_price, previous_price, price_changed_at, last_checked_at), alert:alerts(id, type, threshold, base_price, enabled, email)";
 
 type ItemRow = {
   id: string;
   added_price: number | string;
   added_at: string;
   note: string | null;
+  position: number;
   product: {
     id: string;
     url: string;
@@ -73,6 +74,7 @@ function toItemView(row: ItemRow) {
     addedPrice,
     addedAt: row.added_at,
     note: row.note,
+    position: row.position,
     lastCheckedAt: row.product.last_checked_at,
     pct: percentChange(addedPrice, price),
     droppedToday,
@@ -87,6 +89,9 @@ function toItemView(row: ItemRow) {
 }
 
 export type ItemView = ReturnType<typeof toItemView>;
+
+/** "My order": the owner's ranking, most wanted first. */
+const byPosition = (a: ItemView, b: ItemView) => a.position - b.position || a.addedAt.localeCompare(b.addedAt);
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -115,7 +120,7 @@ export async function getOverview() {
   if (error) throw error;
 
   const lists = data.map((list) => {
-    const items = (list.items as unknown as ItemRow[]).map(toItemView);
+    const items = (list.items as unknown as ItemRow[]).map(toItemView).sort(byPosition);
     return { id: list.id, name: list.name, shared: list.share_token !== null, items, ...summarize(items) };
   });
   const dropsToday = lists
@@ -126,9 +131,9 @@ export async function getOverview() {
 }
 
 export type ListFilter = "all" | "drop" | "alert";
-export type ListSort = "drop" | "price" | "recent";
+export type ListSort = "manual" | "drop" | "price" | "recent";
 
-export async function getWishlist(id: string, filter: ListFilter = "all", sort: ListSort = "drop") {
+export async function getWishlist(id: string, filter: ListFilter = "all", sort: ListSort = "manual") {
   await getCurrentUser();
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -139,14 +144,29 @@ export async function getWishlist(id: string, filter: ListFilter = "all", sort: 
   if (error) throw error;
   if (!data) notFound();
 
-  const all = (data.items as unknown as ItemRow[]).map(toItemView);
+  const all = (data.items as unknown as ItemRow[]).map(toItemView).sort(byPosition);
   const items = all
     .filter((i) => filter === "all" || (filter === "drop" && i.pct < 0) || (filter === "alert" && i.alert?.enabled))
     .sort((a, b) =>
-      sort === "price" ? a.price - b.price : sort === "recent" ? b.addedAt.localeCompare(a.addedAt) : a.pct - b.pct,
+      sort === "price"
+        ? a.price - b.price
+        : sort === "recent"
+          ? b.addedAt.localeCompare(a.addedAt)
+          : sort === "drop"
+            ? a.pct - b.pct
+            : 0,
     );
+  const { data: others } = await supabase.from("wishlists").select("id, name").neq("id", id).order("created_at");
 
-  return { id: data.id, name: data.name, shareToken: data.share_token, items, ...summarize(all) };
+  return {
+    id: data.id,
+    name: data.name,
+    shareToken: data.share_token,
+    items,
+    order: all.map((i) => i.id),
+    otherLists: others ?? [],
+    ...summarize(all),
+  };
 }
 
 export async function getItem(id: string) {

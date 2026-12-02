@@ -14,6 +14,29 @@ export const itemNoteSchema = z.object({
   note: z.string().trim().max(280, "Keep the note under 280 characters"),
 });
 
+/** An item as it was before a move or remove, so it can be put back. */
+export const itemSnapshotSchema = z.object({
+  id: z.uuid(),
+  wishlist_id: z.uuid(),
+  product_id: z.uuid(),
+  added_price: z.coerce.number().nonnegative(),
+  added_at: z.string(),
+  note: z.string().max(280).nullable(),
+  position: z.number().int().nonnegative(),
+  alert: z
+    .object({
+      type: z.enum(["target", "percent"]),
+      threshold: z.coerce.number().positive(),
+      base_price: z.coerce.number().nonnegative(),
+      enabled: z.boolean(),
+      email: z.boolean(),
+      last_triggered_price: z.coerce.number().nullable(),
+    })
+    .nullable(),
+});
+
+export type ItemSnapshot = z.infer<typeof itemSnapshotSchema>;
+
 export const PERCENT_PRESETS = [5, 10, 15, 20] as const;
 
 export const alertSchema = z.discriminatedUnion("type", [

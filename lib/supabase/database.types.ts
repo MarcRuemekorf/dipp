@@ -45,14 +45,14 @@ isOneToOne: true
                   ]
                 },"items": {
                   Row: {
-                    "added_at": string,"added_price": number,"id": string,"note": string | null,"product_id": string,"wishlist_id": string
+                    "added_at": string,"added_price": number,"id": string,"note": string | null,"position": number,"product_id": string,"wishlist_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "added_at"?: string,"added_price": number,"id"?: string,"note"?: string | null,"product_id": string,"wishlist_id": string
+                    "added_at"?: string,"added_price": number,"id"?: string,"note"?: string | null,"position": number,"product_id": string,"wishlist_id": string
                   }
                   Update: {
-                    "added_at"?: string,"added_price"?: number,"id"?: string,"note"?: string | null,"product_id"?: string,"wishlist_id"?: string
+                    "added_at"?: string,"added_price"?: number,"id"?: string,"note"?: string | null,"position"?: number,"product_id"?: string,"wishlist_id"?: string
                   }
                   Relationships: [
                     {
@@ -162,6 +162,9 @@ isOneToOne: false
                            },
 "owns_wishlist":
 { Args: { "p_wishlist_id": string }; Returns: boolean
+                           },
+"reorder_items":
+{ Args: { "p_item_ids": (string)[],"p_wishlist_id": string }; Returns: undefined
                            },
 "shared_list":
 { Args: { "p_token": string }; Returns: Json
