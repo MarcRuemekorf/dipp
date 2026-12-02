@@ -9,11 +9,11 @@ import { Panel, SectionTitle } from "./panel";
 type Settings = { emailAlerts: boolean; dailyDigest: boolean };
 
 const PREFS: { key: keyof Settings; label: string; description: string }[] = [
-  { key: "emailAlerts", label: "Email", description: "One email per alert" },
-  { key: "dailyDigest", label: "Daily digest", description: "All changes at 09:00" },
+  { key: "emailAlerts", label: "Price alerts", description: "An email when an item reaches your alert" },
+  { key: "dailyDigest", label: "Daily digest", description: "Every price change in one email at 09:00" },
 ];
 
-export function NotificationSettings({ initial }: { initial: Settings }) {
+export function NotificationSettings({ initial, email }: { initial: Settings; email: string }) {
   const [settings, setOptimistic] = useOptimistic(initial);
   const [, startTransition] = useTransition();
 
@@ -30,10 +30,13 @@ export function NotificationSettings({ initial }: { initial: Settings }) {
   }
 
   return (
-    <Panel aria-labelledby="delivery-h" className="flex flex-[1_1_300px] flex-col gap-4">
-      <SectionTitle id="delivery-h">How we notify you</SectionTitle>
+    <Panel id="notifications" aria-labelledby="notifications-h" className="flex scroll-mt-6 flex-col gap-5">
+      <div className="flex flex-col gap-1">
+        <SectionTitle id="notifications-h">Email notifications</SectionTitle>
+        <span className="text-caption text-muted">Sent to {email}</span>
+      </div>
       {PREFS.map((pref) => (
-        <div key={pref.key} className="flex min-h-11 items-center justify-between gap-3">
+        <div key={pref.key} className="flex min-h-11 items-center justify-between gap-4">
           <div className="flex flex-col gap-0.5">
             <span id={`${pref.key}-label`} className="text-body font-semibold">
               {pref.label}
@@ -48,7 +51,7 @@ export function NotificationSettings({ initial }: { initial: Settings }) {
         </div>
       ))}
       <p className="border-t border-hairline pt-4 text-caption text-muted">
-        Each item&apos;s own alert (target price or % drop) is set on its page.
+        Each item&apos;s own alert (target price or percentage drop) is set on its page.
       </p>
     </Panel>
   );

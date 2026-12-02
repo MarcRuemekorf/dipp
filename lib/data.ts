@@ -248,12 +248,22 @@ export async function getUnreadCount() {
   return count ?? 0;
 }
 
-export async function getProfile() {
+/** Name, email and notification settings, read once per request. */
+export const getProfile = cache(async () => {
   const user = await getCurrentUser();
   const supabase = await createClient();
-  const { data } = await supabase.from("profiles").select("email_alerts, daily_digest").eq("user_id", user.id).single();
-  return { emailAlerts: data?.email_alerts ?? true, dailyDigest: data?.daily_digest ?? false };
-}
+  const { data } = await supabase
+    .from("profiles")
+    .select("display_name, email_alerts, daily_digest")
+    .eq("user_id", user.id)
+    .single();
+  return {
+    name: data?.display_name ?? null,
+    email: user.email,
+    emailAlerts: data?.email_alerts ?? true,
+    dailyDigest: data?.daily_digest ?? false,
+  };
+});
 
 export async function getWishlistNames() {
   await getCurrentUser();
@@ -279,6 +289,7 @@ export async function searchItems(q: string) {
 
 type SharedListRow = {
   name: string;
+  owner_name: string | null;
   last_checked_at: string | null;
   items: {
     id: string;
@@ -296,7 +307,7 @@ type SharedListRow = {
  * A shared list as a guest sees it. No sign-in needed: shared_list() returns
  * only what the share dialog promises, so this never touches the tables.
  */
-export async function getSharedList(token: string) {
+export const getSharedList = cache(async (token: string) => {
   if (!SHARE_TOKEN_PATTERN.test(token)) notFound();
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("shared_list", { p_token: token });
@@ -306,6 +317,7 @@ export async function getSharedList(token: string) {
   const list = data as unknown as SharedListRow;
   return {
     name: list.name,
+    ownerName: list.owner_name,
     lastCheckedAt: list.last_checked_at,
     items: list.items.map((item) => {
       const price = toNumber(item.price)!;
@@ -321,4 +333,4 @@ export async function getSharedList(token: string) {
       };
     }),
   };
-}
+});

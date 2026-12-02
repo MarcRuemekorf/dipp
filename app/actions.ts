@@ -18,6 +18,7 @@ import {
   itemSnapshotSchema,
   type ItemSnapshot,
   notificationSettingsSchema,
+  profileSchema,
   wishlistSchema,
 } from "@/lib/validation";
 
@@ -380,6 +381,34 @@ export async function markAllRead() {
     .eq("user_id", user.id)
     .is("read_at", null);
   refresh();
+}
+
+export async function updateProfile(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const user = await getCurrentUser();
+  const parsed = profileSchema.safeParse({ name: formData.get("name") ?? "" });
+  if (!parsed.success) return { error: firstIssue(parsed.error) };
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("profiles").update({ display_name: parsed.data.name }).eq("user_id", user.id);
+  if (error) return { error: "Couldn't save your changes. Try again." };
+
+  refresh();
+  return { ok: true, message: "Changes saved" };
+}
+
+/**
+ * Delete the auth user; everything they own (profile, lists, items, alerts,
+ * notifications) goes with it through foreign keys, so shared links stop working.
+ * Products and their price history are shared with other users and stay.
+ */
+export async function deleteAccount() {
+  const user = await getCurrentUser();
+  const { error } = await createAdminClient().auth.admin.deleteUser(user.id);
+  if (error) throw error;
+
+  const supabase = await createClient();
+  await supabase.auth.signOut({ scope: "local" });
+  redirect("/login");
 }
 
 export async function updateNotificationSettings(settings: { emailAlerts: boolean; dailyDigest: boolean }) {

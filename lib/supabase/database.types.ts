@@ -125,14 +125,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "created_at": string,"daily_digest": boolean,"email_alerts": boolean,"last_digest_at": string | null,"user_id": string
+                    "created_at": string,"daily_digest": boolean,"display_name": string | null,"email_alerts": boolean,"last_digest_at": string | null,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"daily_digest"?: boolean,"email_alerts"?: boolean,"last_digest_at"?: string | null,"user_id": string
+                    "created_at"?: string,"daily_digest"?: boolean,"display_name"?: string | null,"email_alerts"?: boolean,"last_digest_at"?: string | null,"user_id": string
                   }
                   Update: {
-                    "created_at"?: string,"daily_digest"?: boolean,"email_alerts"?: boolean,"last_digest_at"?: string | null,"user_id"?: string
+                    "created_at"?: string,"daily_digest"?: boolean,"display_name"?: string | null,"email_alerts"?: boolean,"last_digest_at"?: string | null,"user_id"?: string
                   }
                   Relationships: [
                     

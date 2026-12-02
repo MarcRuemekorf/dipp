@@ -12,7 +12,7 @@ const buttonVariants = cva(
         secondary: "bg-control text-ink hover:bg-surface-soft",
         ghost: "text-ink hover:bg-surface-soft",
         link: "text-ink hover:text-muted",
-        destructive: "bg-target-soft text-target hover:bg-target/15",
+        destructive: "bg-danger-soft text-danger hover:bg-danger/15",
       },
       size: {
         sm: "h-11 px-4 text-body",

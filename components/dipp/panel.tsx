@@ -69,7 +69,7 @@ export function PageHeader({
         <h1 className="text-heading font-semibold">{title}</h1>
         {description && <div className="flex flex-wrap gap-x-5 gap-y-2 text-body text-muted">{description}</div>}
       </div>
-      {actions && <div className="flex gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>
   );
 }

@@ -56,6 +56,15 @@ export const alertSchema = z.discriminatedUnion("type", [
   }),
 ]);
 
+/** An empty name clears it; shared lists then just say "Shared wishlist". */
+export const profileSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .max(50, "Keep your name under 50 characters")
+    .transform((name) => name || null),
+});
+
 export const notificationSettingsSchema = z.object({
   emailAlerts: z.boolean(),
   dailyDigest: z.boolean(),

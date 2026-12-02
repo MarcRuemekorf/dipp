@@ -12,8 +12,14 @@ import { getSharedList } from "@/lib/data";
 import { formatPercent } from "@/lib/money";
 import { tokenFromSlug } from "@/lib/share";
 
+const ownerLabel = (ownerName: string | null) => (ownerName ? `${ownerName}'s wishlist` : "Shared wishlist");
+
 // Shared lists are for the people who get the link, not for search engines.
-export const metadata: Metadata = { title: "Shared wishlist", robots: { index: false, follow: false } };
+export async function generateMetadata({ params }: PageProps<"/l/[slug]">): Promise<Metadata> {
+  const { slug } = await params;
+  const list = await getSharedList(tokenFromSlug(slug) ?? "");
+  return { title: `${ownerLabel(list.ownerName)}: ${list.name}`, robots: { index: false, follow: false } };
+}
 
 /** What someone sees when you send them a list's share link. No sign-in needed. */
 export default function SharedListPage(props: PageProps<"/l/[slug]">) {
@@ -42,16 +48,19 @@ async function SharedList({ params }: PageProps<"/l/[slug]">) {
   const { slug } = await params;
   const list = await getSharedList(tokenFromSlug(slug) ?? "");
   const count = list.items.length;
+  const things = `${count} ${count === 1 ? "thing" : "things"}`;
 
   return (
     <>
       <div className="flex flex-col gap-2.5">
-        <span className="text-body text-muted">Shared wishlist</span>
+        <span className="text-body text-muted">{ownerLabel(list.ownerName)}</span>
         <h1 className="text-display font-semibold">{list.name}</h1>
         <p className="max-w-[60ch] text-body leading-normal text-muted">
           {count === 0
             ? "Nothing on this list yet."
-            : `${count} ${count === 1 ? "thing" : "things"} on this list, most wanted first.`}{" "}
+            : list.ownerName
+              ? `${things} ${list.ownerName} would like, most wanted first.`
+              : `${things} on this list, most wanted first.`}{" "}
           Prices are checked every few hours, so a price drop shows up here too.
         </p>
       </div>
@@ -71,7 +80,7 @@ async function SharedList({ params }: PageProps<"/l/[slug]">) {
                   <span className="mt-1 flex items-start gap-1.5 text-body text-ink-soft">
                     <MessageSquare aria-hidden className="mt-0.5 size-4 flex-none text-muted" />
                     <span>
-                      <span className="sr-only">Note: </span>
+                      <span className="sr-only">{list.ownerName ? `${list.ownerName}'s note: ` : "Note: "}</span>
                       {item.note}
                     </span>
                   </span>

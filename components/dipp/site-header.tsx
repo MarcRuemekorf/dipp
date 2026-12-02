@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { Search } from "lucide-react";
-import { getCurrentUser, getUnreadCount } from "@/lib/data";
+import { getProfile, getUnreadCount } from "@/lib/data";
 import { AccountMenu } from "./account-menu";
 import { NavLink } from "./nav-link";
 import { Tag } from "./tag";
@@ -61,6 +61,6 @@ async function UnreadBadge() {
 }
 
 async function Account() {
-  const user = await getCurrentUser();
-  return <AccountMenu email={user.email} />;
+  const { name, email } = await getProfile();
+  return <AccountMenu name={name} email={email} />;
 }

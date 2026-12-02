@@ -46,12 +46,8 @@ export function ListMenu({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={() => setRenaming(true)}>
-            Rename list
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => setSharing(true)}>
-            Share list
-          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setRenaming(true)}>Rename list</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setSharing(true)}>Share list</DropdownMenuItem>
           <DropdownMenuItem variant="destructive" onSelect={() => setConfirming(true)}>
             Delete list
           </DropdownMenuItem>
