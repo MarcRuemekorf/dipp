@@ -3,16 +3,58 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Search } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { suggestItems, type SearchSuggestion } from "@/app/actions";
 
 const DEBOUNCE_MS = 200;
 
+const wrapperClass = "relative order-last min-w-45 flex-[1_1_100%] sm:order-none sm:flex-[0_1_300px]";
+
 /**
  * Search across all lists. Typing shows the first matches in a dropdown;
  * Enter still submits to /search, so it works without JavaScript too.
+ * The pathname is request data, so the live part streams in behind Suspense;
+ * the prerendered shell shows the plain form.
  */
 export function HeaderSearch() {
+  return (
+    <Suspense
+      fallback={
+        <div className={wrapperClass}>
+          <SearchForm />
+        </div>
+      }
+    >
+      <LiveSearch />
+    </Suspense>
+  );
+}
+
+function SearchForm(props: React.ComponentProps<"input">) {
+  return (
+    <form
+      action="/search"
+      role="search"
+      className="flex h-11 items-center gap-2 rounded-control bg-surface-soft px-3.5 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink"
+    >
+      <Search aria-hidden className="size-[18px] text-muted" />
+      <label htmlFor="site-search" className="sr-only">
+        Search all lists
+      </label>
+      <input
+        id="site-search"
+        name="q"
+        type="search"
+        autoComplete="off"
+        placeholder="Search all lists"
+        className="w-full bg-transparent text-body text-ink placeholder:text-muted focus-visible:outline-none"
+        {...props}
+      />
+    </form>
+  );
+}
+
+function LiveSearch() {
   const pathname = usePathname();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<{ query: string; items: SearchSuggestion[] } | null>(null);
@@ -41,7 +83,7 @@ export function HeaderSearch() {
 
   return (
     <div
-      className="relative order-last min-w-45 flex-[1_1_100%] sm:order-none sm:flex-[0_1_300px]"
+      className={wrapperClass}
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) setOpenOn(null);
       }}
@@ -49,31 +91,15 @@ export function HeaderSearch() {
         if (e.key === "Escape") setOpenOn(null);
       }}
     >
-      <form
-        action="/search"
-        role="search"
-        className="flex h-11 items-center gap-2 rounded-control bg-surface-soft px-3.5 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink"
-      >
-        <Search aria-hidden className="size-[18px] text-muted" />
-        <label htmlFor="site-search" className="sr-only">
-          Search all lists
-        </label>
-        <input
-          id="site-search"
-          name="q"
-          type="search"
-          autoComplete="off"
-          placeholder="Search all lists"
-          value={query}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            setOpenOn(pathname);
-          }}
-          onFocus={() => setOpenOn(pathname)}
-          aria-controls="search-results"
-          className="w-full bg-transparent text-body text-ink placeholder:text-muted focus-visible:outline-none"
-        />
-      </form>
+      <SearchForm
+        value={query}
+        onChange={(e) => {
+          setQuery(e.target.value);
+          setOpenOn(pathname);
+        }}
+        onFocus={() => setOpenOn(pathname)}
+        aria-controls="search-results"
+      />
       {shown && (
         <div
           id="search-results"

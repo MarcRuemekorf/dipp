@@ -1,7 +1,7 @@
 "use client";
 
 import { CircleAlert, Link2 } from "lucide-react";
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState, useRef } from "react";
 import { toast } from "sonner";
 import { addFirstItem, addItem, type ActionState } from "@/app/actions";
 import { Button } from "@/components/ui/button";
@@ -13,16 +13,18 @@ import { Field, FieldHint } from "./field";
  * a `wishlistId` (the empty overview) it starts "My wishlist".
  */
 export function AddItemForm({ wishlistId }: { wishlistId?: string }) {
-  const [state, action, pending] = useActionState<ActionState, FormData>(wishlistId ? addItem : addFirstItem, null);
   const formRef = useRef<HTMLFormElement>(null);
   const first = !wishlistId;
-
-  useEffect(() => {
-    if (state?.ok) {
+  // Toast as soon as the action answers: on the empty overview, the refresh that
+  // follows replaces this form with the new list, so an effect might never run.
+  const [state, action, pending] = useActionState<ActionState, FormData>(async (prev, formData) => {
+    const result = await (wishlistId ? addItem : addFirstItem)(prev, formData);
+    if (result?.ok) {
       formRef.current?.reset();
-      toast.success(state.message ?? "Item added");
+      toast.success(result.message ?? "Item added");
     }
-  }, [state]);
+    return result;
+  }, null);
 
   const error = !pending && state?.error ? state : null;
 
