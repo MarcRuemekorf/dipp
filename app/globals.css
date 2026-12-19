@@ -22,6 +22,16 @@
   --color-target-soft: rgb(194 65 12 / 0.1);
   --color-danger: #b42318; /* destructive actions */
   --color-danger-soft: rgb(180 35 24 / 0.1);
+  --color-danger-ink: #8f1d14; /* error box titles */
+  --color-danger-wash: rgb(180 35 24 / 0.08); /* error box background */
+
+  /* Brand: the warm gradient is only for the logo and small accents. */
+  --color-brand-from: #ff7a45;
+  --color-brand-to: #f0457d;
+  --color-brand-soft: #fff1ee; /* tile behind the tag mark */
+  --color-unread: #b8235a;
+  --color-unread-soft: rgb(240 69 125 / 0.1);
+  --color-selection: rgb(240 69 125 / 0.18);
 
   --radius-panel: 20px;
   --radius-inner: 12px;
@@ -91,5 +101,82 @@
   :where(a, button, input, select, textarea, [role="switch"], [role="checkbox"], [tabindex]):focus-visible {
     outline: 2px solid var(--color-ink);
     outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--color-selection);
+  }
+  input,
+  textarea {
+    caret-color: var(--color-brand-to);
+  }
+
+  /* Buttons dim on hover and give a little on press. */
+  a,
+  button {
+    transition:
+      opacity 0.12s ease-out,
+      transform 0.12s ease-out,
+      box-shadow 0.16s ease-out,
+      background-color 0.12s ease-out;
+  }
+  :is(button, [data-slot="button"]):not(:disabled, [role="switch"]):hover {
+    opacity: 0.86;
+  }
+  :is(button, [data-slot="button"]):not(:disabled, [role="switch"]):active {
+    transform: scale(0.98);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      transition: none !important;
+    }
+    :is(button, [data-slot="button"]):active {
+      transform: none !important;
+    }
+  }
+}
+
+/* A white fill inside a coral→rose border. Pair with border-2 / border-3. */
+@utility brand-ring {
+  border-style: solid;
+  border-color: transparent;
+  background:
+    linear-gradient(var(--color-surface), var(--color-surface)) padding-box,
+    linear-gradient(135deg, var(--color-brand-from), var(--color-brand-to)) border-box;
+}
+
+/* The active nav item's 2px underline, inset to the link's padding. */
+@utility brand-underline {
+  background-image: linear-gradient(90deg, var(--color-brand-from), var(--color-brand-to));
+  background-size: calc(100% - 24px) 2px;
+  background-position: 12px calc(100% - 4px);
+  background-repeat: no-repeat;
+}
+
+/* Cards that link somewhere lift on hover. */
+@utility card-lift {
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgb(18 20 23 / 0.08);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &:hover {
+      transform: none;
+    }
+  }
+}
+
+@keyframes dipp-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Slower, not stopped, under reduced motion: it still says "working". */
+@utility spin {
+  animation: dipp-spin 0.8s linear infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation-duration: 2.4s;
   }
 }

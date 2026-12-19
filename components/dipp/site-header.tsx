@@ -1,8 +1,8 @@
-import Link from "next/link";
 import { Suspense } from "react";
 import { Search } from "lucide-react";
 import { getProfile, getUnreadCount } from "@/lib/data";
 import { AccountMenu } from "./account-menu";
+import { Logo } from "./logo";
 import { NavLink } from "./nav-link";
 import { Tag } from "./tag";
 
@@ -10,9 +10,7 @@ export function SiteHeader() {
   return (
     <header className="bg-surface">
       <div className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-x-8 gap-y-3 px-4 py-3 sm:px-6">
-        <Link href="/" className="text-title font-semibold tracking-[-0.02em] text-ink no-underline">
-          Dipp
-        </Link>
+        <Logo />
         <nav aria-label="Main" className="flex flex-auto gap-1">
           <NavLink href="/" match={["/", "/lists", "/items"]}>
             Wishlists
@@ -41,7 +39,7 @@ export function SiteHeader() {
             className="w-full bg-transparent text-body text-ink placeholder:text-muted focus-visible:outline-none"
           />
         </form>
-        <Suspense fallback={<div className="size-11 rounded-control bg-ink" />}>
+        <Suspense fallback={<div className="size-11 rounded-control border-2 brand-ring" />}>
           <Account />
         </Suspense>
       </div>

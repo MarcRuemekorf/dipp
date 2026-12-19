@@ -4,15 +4,19 @@ import { cn } from "@/lib/utils";
 import { Slot } from "radix-ui";
 
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 rounded-control font-semibold whitespace-nowrap transition-colors select-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-[18px]",
+  "inline-flex shrink-0 items-center justify-center gap-2 rounded-control font-semibold whitespace-nowrap select-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-[18px]",
   {
     variants: {
       variant: {
-        primary: "bg-ink text-surface hover:bg-ink/85",
-        secondary: "bg-control text-ink hover:bg-surface-soft",
+        primary: "bg-ink text-surface",
+        secondary: "bg-control text-ink",
         ghost: "text-ink hover:bg-surface-soft",
         link: "text-ink hover:text-muted",
-        destructive: "bg-danger-soft text-danger hover:bg-danger/15",
+        destructive: "bg-danger-soft text-danger",
+        // Confirms an action that can't be undone: delete list, delete account.
+        danger: "bg-danger text-surface",
+        // White with a coral→rose border: the guest page's call to action.
+        brand: "border-2 brand-ring text-ink",
       },
       size: {
         sm: "h-11 px-4 text-body",

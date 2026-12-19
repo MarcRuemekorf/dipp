@@ -7,7 +7,7 @@ import { Slot } from "radix-ui";
  * links), so the visual state always matches what assistive tech hears.
  */
 const pillVariants = cva(
-  "inline-flex items-center justify-center gap-1.5 rounded-control font-semibold whitespace-nowrap transition-colors",
+  "inline-flex items-center justify-center gap-1.5 rounded-control font-semibold whitespace-nowrap",
   {
     variants: {
       variant: {

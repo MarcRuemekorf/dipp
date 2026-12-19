@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowUpRight, MessageSquare } from "lucide-react";
 import { Suspense } from "react";
+import { Logo } from "@/components/dipp/logo";
 import { Thumb } from "@/components/dipp/panel";
 import { PageSkeleton } from "@/components/dipp/page-skeleton";
 import { PriceTag } from "@/components/dipp/price-tag";
@@ -27,8 +28,8 @@ export default function SharedListPage(props: PageProps<"/l/[slug]">) {
     <>
       <header className="bg-surface">
         <div className="mx-auto flex max-w-[960px] flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-3 sm:px-6">
-          <span className="text-title font-semibold tracking-[-0.02em]">Dipp</span>
-          <Button asChild variant="secondary">
+          <Logo href={null} />
+          <Button asChild variant="brand">
             <Link href="/" className="no-underline">
               Make your own wishlist
             </Link>
