@@ -4,7 +4,7 @@ import { AccountSettings } from "@/components/dipp/account-settings";
 import { NotificationSettings } from "@/components/dipp/notification-settings";
 import { PageSkeleton } from "@/components/dipp/page-skeleton";
 import { ProfileForm } from "@/components/dipp/profile-form";
-import { getProfile } from "@/lib/data";
+import { getAccountCounts, getProfile } from "@/lib/data";
 
 export const metadata: Metadata = { title: "Profile and settings" };
 
@@ -20,12 +20,12 @@ export default function ProfilePage() {
 }
 
 async function Profile() {
-  const profile = await getProfile();
+  const [profile, counts] = await Promise.all([getProfile(), getAccountCounts()]);
   return (
     <>
       <ProfileForm name={profile.name} email={profile.email} />
       <NotificationSettings initial={profile} email={profile.email} />
-      <AccountSettings />
+      <AccountSettings lists={counts.lists} items={counts.items} />
     </>
   );
 }

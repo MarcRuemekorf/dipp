@@ -265,6 +265,17 @@ export const getProfile = cache(async () => {
   };
 });
 
+/** How much an account deletion takes with it. */
+export async function getAccountCounts() {
+  await getCurrentUser();
+  const supabase = await createClient();
+  const [lists, items] = await Promise.all([
+    supabase.from("wishlists").select("id", { count: "exact", head: true }),
+    supabase.from("items").select("id", { count: "exact", head: true }),
+  ]);
+  return { lists: lists.count ?? 0, items: items.count ?? 0 };
+}
+
 export async function getWishlistNames() {
   await getCurrentUser();
   const supabase = await createClient();

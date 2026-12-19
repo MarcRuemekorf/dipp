@@ -49,10 +49,10 @@ export function ShareListDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent showCloseButton={false} className="gap-5">
+      <DialogContent showCloseButton={false} className="sm:max-w-[520px]">
         <DialogHeader>
-          <DialogTitle className="text-title font-semibold">Share {name}</DialogTitle>
-          <DialogDescription className="text-body text-muted">
+          <DialogTitle>Share {name}</DialogTitle>
+          <DialogDescription>
             People with the link see your items, prices, price drops, notes and priorities. They can&apos;t see your
             alerts or change anything.
           </DialogDescription>

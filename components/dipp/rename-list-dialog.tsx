@@ -28,9 +28,9 @@ export function RenameListDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent showCloseButton={false} className="gap-5">
+      <DialogContent showCloseButton={false}>
         <DialogHeader>
-          <DialogTitle className="text-title font-semibold">Rename list</DialogTitle>
+          <DialogTitle>Rename list</DialogTitle>
         </DialogHeader>
         <form action={action} className="flex flex-col gap-5">
           <input type="hidden" name="wishlistId" value={wishlistId} />

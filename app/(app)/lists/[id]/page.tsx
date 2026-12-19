@@ -63,7 +63,9 @@ async function List({ params, searchParams }: PageProps<"/lists/[id]">) {
             )}
           </>
         }
-        actions={<ListMenu wishlistId={list.id} name={list.name} shareToken={list.shareToken} />}
+        actions={
+          <ListMenu wishlistId={list.id} name={list.name} shareToken={list.shareToken} countLabel={list.countLabel} />
+        }
       />
 
       <AddItemForm wishlistId={list.id} />
