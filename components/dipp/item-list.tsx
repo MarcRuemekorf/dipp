@@ -192,7 +192,7 @@ export function ItemList({
                       data-handle={item.id}
                       title="Drag to reorder"
                       aria-label={`Reorder ${item.name}, position ${index + 1}. Use the arrow keys to move.`}
-                      className="-mx-1 flex h-11 w-8 cursor-grab items-center justify-center rounded-control text-placeholder active:cursor-grabbing"
+                      className="-mr-3.5 -ml-2 flex size-11 cursor-grab items-center justify-center rounded-control text-placeholder hover:bg-canvas active:cursor-grabbing"
                       onDragStart={(e) => {
                         const row = e.currentTarget.closest("li")!;
                         e.dataTransfer.effectAllowed = "move";

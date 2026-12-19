@@ -70,6 +70,15 @@ async function List({ params, searchParams }: PageProps<"/lists/[id]">) {
 
       <AddItemForm wishlistId={list.id} />
 
+      {list.count === 0 && (
+        <div className="flex flex-col items-center gap-2 rounded-panel bg-surface px-6 py-10 text-center">
+          <h2 className="text-title font-semibold">This list is empty</h2>
+          <p className="max-w-[44ch] text-body leading-normal text-muted">
+            Paste a product link above to start tracking its price. You can also move items here from your other lists.
+          </p>
+        </div>
+      )}
+
       {list.count > 0 && (
         <>
           <div className="flex flex-wrap items-center justify-between gap-3">

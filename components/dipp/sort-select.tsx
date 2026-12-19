@@ -29,7 +29,7 @@ export function SortSelect({ value }: { value: string }) {
       <Select value={value} onValueChange={onChange}>
         <SelectTrigger
           aria-labelledby="sort-label"
-          className="h-11 rounded-control border-0 bg-control px-4 text-body text-ink"
+          className="h-11 gap-3 rounded-control border-0 bg-control pr-4.5 pl-4.5 text-body font-semibold text-ink data-[size=default]:h-11 [&_svg]:text-ink"
         >
           <SelectValue />
         </SelectTrigger>
