@@ -186,16 +186,17 @@ export async function getItem(id: string) {
     .order("checked_at", { ascending: true });
   if (pointsError) throw pointsError;
 
-  const history = [
+  const checked = [
     { date: item.addedAt, price: item.addedPrice },
     ...points.map((p) => ({ date: p.checked_at, price: toNumber(p.price)! })),
   ];
-  const prices = history.map((p) => p.price);
+  const prices = checked.map((p) => p.price);
 
   return {
     ...item,
     wishlist: data.wishlist as { id: string; name: string },
-    history,
+    // The chart runs to today, at today's price.
+    history: [...checked, { date: new Date().toISOString(), price: item.price }],
     lowest: Math.min(...prices),
     highest: Math.max(...prices),
     average: Math.round(prices.reduce((a, b) => a + b, 0) / prices.length),

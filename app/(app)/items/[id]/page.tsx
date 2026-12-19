@@ -1,16 +1,17 @@
 import { ArrowUpRight } from "lucide-react";
 import { Suspense } from "react";
-import { removeItem } from "@/app/actions";
 import { AlertForm } from "@/components/dipp/alert-form";
 import { Breadcrumbs } from "@/components/dipp/breadcrumbs";
 import { ItemNoteForm } from "@/components/dipp/item-note-form";
-import { Panel, SectionTitle, Stat, Thumb } from "@/components/dipp/panel";
+import { Panel, SectionTitle, Thumb } from "@/components/dipp/panel";
 import { PageSkeleton } from "@/components/dipp/page-skeleton";
 import { PriceHistoryChart } from "@/components/dipp/price-history-chart";
 import { ChangeTag, PriceTag } from "@/components/dipp/price-tag";
 import { Button } from "@/components/ui/button";
-import { getItem } from "@/lib/data";
+import { getItem, getProfile } from "@/lib/data";
+import { formatPrice } from "@/lib/money";
 import { RelativeTime } from "@/components/dipp/relative-time";
+import { RemoveItemButton } from "@/components/dipp/remove-item-button";
 
 const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
 
@@ -24,8 +25,10 @@ export default function ItemPage(props: PageProps<"/items/[id]">) {
 
 async function Item({ params }: PageProps<"/items/[id]">) {
   const { id } = await params;
-  const item = await getItem(id);
-  const isLowest = item.price <= item.lowest && item.history.length > 1;
+  const [item, profile] = await Promise.all([getItem(id), getProfile()]);
+  // history = added, every check since, today: more than two means it has been checked.
+  const isLowest = item.price <= item.lowest && item.history.length > 2;
+  const since = day.format(Date.parse(item.addedAt));
 
   return (
     <div className="flex flex-col gap-6">
@@ -37,81 +40,62 @@ async function Item({ params }: PageProps<"/items/[id]">) {
         current={item.name}
       />
 
-      <div className="flex flex-wrap items-start gap-6">
-        <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-6">
-          <Panel className="flex flex-wrap items-center gap-6">
-            <Thumb src={item.imageUrl} alt={item.name} size="lg" />
-            <div className="flex flex-[1_1_260px] flex-col gap-2.5">
-              <span className="text-body text-muted">{item.shop}</span>
-              <h1 className="text-heading font-semibold">{item.name}</h1>
-              <div className="flex flex-wrap items-baseline gap-2.5">
-                <PriceTag value={item.price} size="lg" />
-                {item.pct !== 0 && <ChangeTag pct={item.pct} size="lg" className="self-start" />}
-              </div>
-              {isLowest && <span className="text-body text-ink-soft">Lowest price since you added it</span>}
-              {item.lastCheckedAt && (
-                <span className="text-caption text-muted">
-                  Checked <RelativeTime date={item.lastCheckedAt} />
-                </span>
-              )}
-              <div className="mt-1 flex flex-wrap gap-2">
-                <Button asChild>
-                  <a href={item.url} target="_blank" rel="noopener noreferrer nofollow" className="no-underline">
-                    Go to shop
-                    <ArrowUpRight aria-hidden className="size-4" />
-                  </a>
-                </Button>
-                <form action={removeItem}>
-                  <input type="hidden" name="itemId" value={item.id} />
-                  <Button type="submit" variant="secondary">
-                    Remove
-                  </Button>
-                </form>
-              </div>
+      {/* Below 900px one column: product, alert, history. Above it the alert sits in a 360px sidebar. */}
+      <div className="grid items-start gap-6 min-[900px]:grid-cols-[minmax(0,1fr)_360px] min-[900px]:grid-rows-[auto_1fr]">
+        <Panel className="flex min-w-0 flex-wrap items-center gap-6">
+          <Thumb src={item.imageUrl} alt={item.name} size="lg" />
+          <div className="flex flex-[1_1_260px] flex-col gap-2.5">
+            <span className="text-body text-muted">{item.shop}</span>
+            <h1 className="text-heading font-semibold">{item.name}</h1>
+            <div className="flex flex-wrap items-baseline gap-2.5">
+              <PriceTag value={item.price} size="lg" />
+              {item.pct !== 0 && <ChangeTag pct={item.pct} suffix=" since added" size="lg" className="self-start" />}
             </div>
-          </Panel>
+            {isLowest && <span className="text-body text-ink-soft">Lowest price since you added it</span>}
+            {item.lastCheckedAt && (
+              <span className="text-caption text-muted">
+                Checked <RelativeTime date={item.lastCheckedAt} />
+              </span>
+            )}
+            <div className="mt-1 flex flex-wrap gap-2">
+              <Button asChild>
+                <a href={item.url} target="_blank" rel="noopener noreferrer nofollow" className="no-underline">
+                  Buy at {item.shop}
+                  <ArrowUpRight aria-hidden className="size-4" />
+                </a>
+              </Button>
+              <RemoveItemButton itemId={item.id} listName={item.wishlist.name} />
+            </div>
+          </div>
+        </Panel>
 
-          <Panel aria-labelledby="hist-h" className="flex flex-col gap-5">
-            <div className="flex flex-col gap-1">
-              <SectionTitle id="hist-h">Price history</SectionTitle>
-              <span className="text-body text-muted">Tracked since {day.format(Date.parse(item.addedAt))}</span>
-            </div>
-            <PriceHistoryChart
-              history={item.history}
-              targetPrice={item.alert?.enabled ? item.alertTriggerPrice : null}
-            />
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <Stat label="Lowest since added">
-                <PriceTag value={item.lowest} size="sm" />
-              </Stat>
-              <Stat label="Highest since added">
-                <PriceTag value={item.highest} size="sm" />
-              </Stat>
-              <Stat label="Average since added">
-                <PriceTag value={item.average} size="sm" />
-              </Stat>
-            </div>
-          </Panel>
-        </div>
-
-        <div className="flex flex-[1_1_340px] flex-col gap-6">
+        <div className="flex flex-col gap-6 min-[900px]:col-start-2 min-[900px]:row-span-2 min-[900px]:row-start-1">
           <AlertForm
             itemId={item.id}
             price={item.price}
             lowest={item.lowest}
+            email={profile.email}
             alert={
               item.alert
-                ? {
-                    type: item.alert.type,
-                    threshold: item.alert.threshold,
-                    enabled: item.alert.enabled,
-                    email: item.alert.email,
-                  }
+                ? { type: item.alert.type, threshold: item.alert.threshold, enabled: item.alert.enabled }
                 : null
             }
           />
           <ItemNoteForm itemId={item.id} note={item.note} />
         </div>
+
+        <Panel aria-labelledby="hist-h" className="flex min-w-0 flex-col gap-5">
+          <div className="flex flex-col gap-1">
+            <SectionTitle id="hist-h">Price history</SectionTitle>
+            <span className="text-body text-muted">Tracked since {since}</span>
+          </div>
+          <PriceHistoryChart history={item.history} targetPrice={item.alert?.enabled ? item.alertTriggerPrice : null} />
+          <p className="text-body text-ink-soft tabular-nums">
+            Since {since}: lowest <strong className="font-semibold">{formatPrice(item.lowest)}</strong>, highest{" "}
+            <strong className="font-semibold">{formatPrice(item.highest)}</strong>, average{" "}
+            <strong className="font-semibold">{formatPrice(item.average)}</strong>.
+          </p>
+        </Panel>
       </div>
     </div>
   );

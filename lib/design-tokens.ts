@@ -11,5 +11,6 @@ export const tokens = {
   targetLine: "#C2410C",
   targetSoft: "#F9ECE7",
   placeholder: "#8A8E94",
+  chartFill: "#EFEFEF", // the area under the price line
   font: 'Geist, -apple-system, "Segoe UI", system-ui, sans-serif',
 } as const;

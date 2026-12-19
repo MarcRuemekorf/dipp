@@ -268,15 +268,6 @@ export async function addFirstItem(_prev: ActionState, formData: FormData): Prom
   return insertItem(supabase, list.id, resolved.product);
 }
 
-export async function removeItem(formData: FormData) {
-  await getCurrentUser();
-  const id = z.uuid().parse(formData.get("itemId"));
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("items").delete().eq("id", id).select("wishlist_id").maybeSingle();
-  if (error) throw error;
-  redirect(data ? `/lists/${data.wishlist_id}` : "/");
-}
-
 export async function saveItemNote(_prev: ActionState, formData: FormData): Promise<ActionState> {
   await getCurrentUser();
   const parsed = itemNoteSchema.safeParse({ itemId: formData.get("itemId"), note: formData.get("note") });
@@ -348,15 +339,18 @@ export async function moveItems(itemIds: string[], toWishlistId: string): Promis
   return { ok: true, snapshots };
 }
 
-/** Remove items from their list. Returns snapshots for undo. */
-export async function removeItems(itemIds: string[]): Promise<MoveResult> {
+/**
+ * Remove items from their list. Returns snapshots for undo. `stay` skips the
+ * refresh, for the item's own page: it keeps showing until the user leaves.
+ */
+export async function removeItems(itemIds: string[], { stay = false }: { stay?: boolean } = {}): Promise<MoveResult> {
   await getCurrentUser();
   const ids = z.array(z.uuid()).min(1).max(500).parse(itemIds);
   const supabase = await createClient();
   const snapshots = await snapshotItems(supabase, ids);
   const { error } = await supabase.from("items").delete().in("id", ids);
   if (error) throw error;
-  refresh();
+  if (!stay) refresh();
   return { ok: true, snapshots };
 }
 
@@ -415,7 +409,6 @@ export async function saveAlert(_prev: ActionState, formData: FormData): Promise
     type: formData.get("type"),
     threshold: formData.get("threshold"),
     enabled: formData.get("enabled") === "on",
-    email: formData.get("email") === "on",
   });
   if (!parsed.success) return { error: firstIssue(parsed.error) };
 
@@ -434,7 +427,8 @@ export async function saveAlert(_prev: ActionState, formData: FormData): Promise
       threshold: parsed.data.threshold,
       base_price: toNumber(item.product.current_price) ?? 0,
       enabled: parsed.data.enabled,
-      email: parsed.data.email,
+      // Whether alert emails go out is the profile's "Price alert emails" setting.
+      email: true,
       last_triggered_price: null, // a changed alert starts armed
     },
     { onConflict: "item_id" },
