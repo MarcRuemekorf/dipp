@@ -26,7 +26,9 @@ function Row({ title, description, children }: { title: string; description: str
   );
 }
 
-export function AccountSettings() {
+const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
+
+export function AccountSettings({ lists, items }: { lists: number; items: number }) {
   const [confirming, setConfirming] = useState(false);
   const [deleting, startDelete] = useTransition();
 
@@ -60,18 +62,19 @@ export function AccountSettings() {
       </Row>
 
       <Dialog open={confirming} onOpenChange={setConfirming}>
-        <DialogContent showCloseButton={false}>
+        <DialogContent showCloseButton={false} role="alertdialog" className="gap-4 sm:max-w-[460px]">
           <DialogHeader>
-            <DialogTitle className="text-title font-semibold">Delete your account?</DialogTitle>
-            <DialogDescription className="text-body text-muted">
-              Your wishlists, items, alerts and shared links are removed for good. This can&apos;t be undone.
+            <DialogTitle>Delete your Dipp account?</DialogTitle>
+            <DialogDescription className="text-ink-soft">
+              This deletes your {plural(lists, "wishlist")}, {plural(items, "item")}, their alerts and price history,
+              and turns off every shared link. You can&apos;t undo this.
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter className="gap-2">
+          <DialogFooter>
             <Button variant="secondary" onClick={() => setConfirming(false)}>
               Cancel
             </Button>
-            <Button variant="destructive" disabled={deleting} onClick={confirmDelete}>
+            <Button variant="danger" disabled={deleting} onClick={confirmDelete}>
               {deleting ? "Deleting…" : "Delete account"}
             </Button>
           </DialogFooter>

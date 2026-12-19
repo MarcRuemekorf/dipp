@@ -27,10 +27,8 @@ export function NewWishlistDialog() {
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle className="text-title font-semibold">New wishlist</DialogTitle>
-          <DialogDescription className="text-body text-muted">
-            Group items by room, occasion or person.
-          </DialogDescription>
+          <DialogTitle>New wishlist</DialogTitle>
+          <DialogDescription>Group items by room, occasion or person.</DialogDescription>
         </DialogHeader>
         <form action={action} className="flex flex-col gap-3">
           <label htmlFor="wishlist-name" className="text-body font-semibold">

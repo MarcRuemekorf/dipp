@@ -25,10 +25,13 @@ export function ListMenu({
   wishlistId,
   name,
   shareToken,
+  countLabel,
 }: {
   wishlistId: string;
   name: string;
   shareToken: string | null;
+  /** "7 items", for the delete confirmation. */
+  countLabel: string;
 }) {
   const [confirming, setConfirming] = useState(false);
   const [sharing, setSharing] = useState(false);
@@ -65,20 +68,21 @@ export function ListMenu({
       />
 
       <Dialog open={confirming} onOpenChange={setConfirming}>
-        <DialogContent showCloseButton={false}>
+        <DialogContent showCloseButton={false} role="alertdialog" className="gap-4">
           <DialogHeader>
-            <DialogTitle className="text-title font-semibold">Delete “{name}”?</DialogTitle>
-            <DialogDescription className="text-body text-muted">
-              Its items and alerts are removed too. This can&apos;t be undone.
+            <DialogTitle>Delete {name}?</DialogTitle>
+            <DialogDescription className="text-ink-soft">
+              This deletes {countLabel}, their alerts and price history, and turns off the shared link. You can&apos;t
+              undo this.
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter className="gap-2">
+          <DialogFooter>
             <Button variant="secondary" onClick={() => setConfirming(false)}>
               Cancel
             </Button>
             <form action={deleteWishlist}>
               <input type="hidden" name="wishlistId" value={wishlistId} />
-              <Button type="submit" variant="destructive" className="w-full">
+              <Button type="submit" variant="danger">
                 Delete list
               </Button>
             </form>

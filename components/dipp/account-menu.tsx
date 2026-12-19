@@ -16,7 +16,7 @@ export function AccountMenu({ name, email }: { name: string | null; email: strin
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label="Account"
-        className="size-11 rounded-control bg-ink text-body font-semibold text-surface"
+        className="size-11 rounded-control border-2 brand-ring text-body font-semibold text-ink"
       >
         {initials(name, email)}
       </DropdownMenuTrigger>

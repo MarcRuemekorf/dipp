@@ -45,14 +45,12 @@ export const alertSchema = z.discriminatedUnion("type", [
     type: z.literal("target"),
     threshold: z.coerce.number().positive("Enter a price above €0").max(1_000_000),
     enabled: z.coerce.boolean(),
-    email: z.coerce.boolean(),
   }),
   z.object({
     itemId: z.uuid(),
     type: z.literal("percent"),
     threshold: z.coerce.number().min(1, "At least 1%").max(99, "At most 99%"),
     enabled: z.coerce.boolean(),
-    email: z.coerce.boolean(),
   }),
 ]);
 

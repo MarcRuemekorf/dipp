@@ -50,7 +50,9 @@ test("set a name, change email settings, share under that name, then delete the 
   // Delete the account: signed out, the user and the shared link are gone
   await page.goto("/profile");
   await page.getByRole("button", { name: "Delete account" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Delete account" }).click();
+  const confirm = page.getByRole("alertdialog", { name: "Delete your Dipp account?" });
+  await expect(confirm).toContainText("This deletes your 1 wishlist, 0 items");
+  await confirm.getByRole("button", { name: "Delete account" }).click();
   await expect(page).toHaveURL(/\/login/);
 
   const { data } = await admin().auth.admin.listUsers({ perPage: 1000 });

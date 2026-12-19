@@ -28,9 +28,10 @@ export function PriceTag({ value, size, className, ...props }: PriceTagProps) {
 /** "−15%" in green, "+4%" neutral, "No change" as plain text. */
 export function ChangeTag({
   pct,
+  suffix,
   size = "sm",
   ...props
-}: { pct: number } & Omit<React.ComponentProps<typeof Tag>, "tone">) {
+}: { pct: number; /** " since added" */ suffix?: string } & Omit<React.ComponentProps<typeof Tag>, "tone">) {
   if (pct === 0) {
     return (
       <Tag tone="plain" size={size} className="px-0" {...props}>
@@ -41,6 +42,7 @@ export function ChangeTag({
   return (
     <Tag tone={pct < 0 ? "drop" : "neutral"} size={size} {...props}>
       {formatPercent(pct)}
+      {suffix}
     </Tag>
   );
 }

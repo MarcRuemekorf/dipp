@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { NoMatches } from "@/components/dipp/header-search";
 import { ItemRow } from "@/components/dipp/item-row";
 import { PageHeader } from "@/components/dipp/panel";
 import { PageSkeleton } from "@/components/dipp/page-skeleton";
@@ -34,7 +35,7 @@ async function Results({ searchParams }: PageProps<"/search">) {
         </ul>
       ) : (
         <p className="rounded-panel bg-surface p-6 text-body text-muted">
-          {query ? "No items match that search." : "Type in the search box to find items across your lists."}
+          {query ? <NoMatches query={query} /> : "Type in the search box to find items across your lists."}
         </p>
       )}
     </div>

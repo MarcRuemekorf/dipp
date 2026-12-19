@@ -1,10 +1,11 @@
 "use client";
 
+import Link from "next/link";
+import { Mail } from "lucide-react";
 import { useActionState, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { saveAlert, type ActionState } from "@/app/actions";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
 import { formatPrice } from "@/lib/money";
 import { PERCENT_PRESETS } from "@/lib/validation";
@@ -12,29 +13,29 @@ import { Field, FieldError, FieldHint } from "./field";
 import { Panel, SectionTitle } from "./panel";
 import { Pill, SegmentedControl } from "./pill";
 
-type AlertValue = { type: "target" | "percent"; threshold: number; enabled: boolean; email: boolean };
+type AlertValue = { type: "target" | "percent"; threshold: number; enabled: boolean };
 
 export function AlertForm({
   itemId,
   price,
   lowest,
   alert,
+  email,
 }: {
   itemId: string;
   price: number;
   lowest: number;
   alert: AlertValue | null;
+  /** Where alert emails go; the profile page decides whether they're sent. */
+  email: string;
 }) {
   const [state, action, pending] = useActionState<ActionState, FormData>(saveAlert, null);
   const [type, setType] = useState(alert?.type ?? "target");
   const [enabled, setEnabled] = useState(alert?.enabled ?? true);
-  const [email, setEmail] = useState(alert?.email ?? true);
   const [target, setTarget] = useState(
     alert?.type === "target" ? String(alert.threshold) : String(Math.floor(price * 0.9)),
   );
   const [pct, setPct] = useState(alert?.type === "percent" ? alert.threshold : 15);
-  const isPreset = (PERCENT_PRESETS as readonly number[]).includes(pct);
-  const [customPct, setCustomPct] = useState(!isPreset);
 
   useEffect(() => {
     if (state?.ok) toast.success(state.message ?? "Saved");
@@ -97,47 +98,15 @@ export function AlertForm({
             <span id="pct-label" className="text-body font-semibold">
               Notify me when it drops by
             </span>
+            {/* An older custom threshold keeps working; no preset shows as picked until one is. */}
             <div role="group" aria-labelledby="pct-label" className="grid grid-cols-4 gap-2">
               {PERCENT_PRESETS.map((p) => (
-                <Pill
-                  key={p}
-                  variant="preset"
-                  aria-pressed={!customPct && pct === p}
-                  onClick={() => {
-                    setCustomPct(false);
-                    setPct(p);
-                  }}
-                >
+                <Pill key={p} variant="preset" aria-pressed={pct === p} onClick={() => setPct(p)}>
                   {p}%
                 </Pill>
               ))}
-              <Pill variant="preset" aria-pressed={customPct} onClick={() => setCustomPct(true)} className="col-span-4">
-                Custom
-              </Pill>
             </div>
-            {customPct ? (
-              <div className="flex flex-col gap-2">
-                <label htmlFor="threshold" className="sr-only">
-                  Custom percentage
-                </label>
-                <Field size="sm" className="max-w-40">
-                  <input
-                    id="threshold"
-                    name="threshold"
-                    type="number"
-                    min={1}
-                    max={99}
-                    value={pct}
-                    onChange={(e) => setPct(Number(e.target.value))}
-                  />
-                  <span aria-hidden className="text-muted">
-                    %
-                  </span>
-                </Field>
-              </div>
-            ) : (
-              <input type="hidden" name="threshold" value={pct} />
-            )}
+            <input type="hidden" name="threshold" value={pct} />
             <FieldHint>
               You&apos;ll hear from us at {formatPrice(pctPrice)} or less (−{pct}% from today&apos;s{" "}
               {formatPrice(price)}).
@@ -147,10 +116,22 @@ export function AlertForm({
 
         <FieldError>{state?.error}</FieldError>
 
-        <label className="flex min-h-11 items-center gap-2.5 text-body">
-          <Checkbox name="email" checked={email} onCheckedChange={(v) => setEmail(v === true)} className="size-5" />
-          Email me when this alert triggers
-        </label>
+        <p className="flex items-start gap-2 text-body">
+          <Mail aria-hidden className="mt-[3px] size-4 flex-none text-muted" />
+          <span className="min-w-0 [overflow-wrap:anywhere]">
+            Emails go to {email}.{" "}
+            <Link href="/profile#notifications" className="font-semibold">
+              Change in settings
+            </Link>
+          </span>
+        </p>
+        <details className="text-caption text-ink-soft">
+          <summary className="flex min-h-8 cursor-pointer items-center font-semibold">When does an alert fire?</summary>
+          <p className="mt-1 leading-normal text-muted">
+            We check prices every few hours. The alert fires once when the price reaches your target, and again only if
+            it drops further. A shop we couldn&apos;t check doesn&apos;t count, so a stale price never triggers it.
+          </p>
+        </details>
 
         <Button type="submit" size="lg" disabled={pending}>
           {pending ? "Saving…" : "Save alert"}

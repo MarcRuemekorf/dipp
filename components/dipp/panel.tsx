@@ -17,16 +17,6 @@ export function Panel({
   return <section className={cn(panelVariants({ padding }), className)} {...props} />;
 }
 
-/** Small stat tile inside a panel: "Lowest since added €329". */
-export function Stat({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex flex-col gap-1 rounded-inner bg-canvas p-3.5">
-      <span className="text-caption text-muted">{label}</span>
-      {children}
-    </div>
-  );
-}
-
 const thumbVariants = cva("flex flex-none items-center justify-center overflow-hidden rounded-inner bg-surface-soft", {
   variants: {
     size: { sm: "size-16", md: "size-18", lg: "size-40", fill: "h-18 w-full" },

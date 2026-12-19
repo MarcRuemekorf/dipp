@@ -7,7 +7,7 @@ import { Suspense } from "react";
 type NavLinkProps = { href: string; match: string[]; children: React.ReactNode };
 
 const className =
-  "flex items-center gap-2 px-3 py-[11px] text-body font-semibold text-muted-soft no-underline aria-[current=page]:text-ink";
+  "flex items-center gap-2 px-3 py-[11px] text-body font-semibold text-muted-soft no-underline aria-[current=page]:text-ink aria-[current=page]:brand-underline";
 
 /**
  * The pathname is request data, so the active state streams in behind

@@ -22,7 +22,7 @@ export function ProfileForm({ name, email }: { name: string | null; email: strin
         <SectionTitle id="profile-h">Profile</SectionTitle>
         <div
           aria-hidden
-          className="flex size-18 items-center justify-center rounded-control bg-ink text-title font-semibold text-surface"
+          className="flex size-18 items-center justify-center rounded-control border-3 brand-ring text-title font-semibold text-ink"
         >
           {initials(draft, email)}
         </div>

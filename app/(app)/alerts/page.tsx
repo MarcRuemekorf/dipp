@@ -63,7 +63,7 @@ async function Alerts({ searchParams }: PageProps<"/alerts">) {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Alerts"
-        description={<p>{unread === 0 ? "You're all caught up" : `${unread} unread`}</p>}
+        description={<p>{unread === 0 ? "Nothing yet" : `${unread} new since your last visit`}</p>}
         actions={
           <>
             <Button asChild variant="secondary">
@@ -96,11 +96,23 @@ async function Alerts({ searchParams }: PageProps<"/alerts">) {
         ))}
       </nav>
 
-      {notifications.length === 0 && (
-        <p className="rounded-panel bg-surface p-6 text-body text-muted">
-          Nothing here yet. Set an alert on an item and we&apos;ll let you know when it triggers.
-        </p>
-      )}
+      {notifications.length === 0 &&
+        (filter === "all" ? (
+          <div className="flex flex-col items-center gap-2 rounded-panel bg-surface px-6 py-10 text-center">
+            <h2 className="text-title font-semibold">No price drops yet</h2>
+            <p className="max-w-[46ch] text-body leading-normal text-muted">
+              When a price drops or reaches your target, it shows up here and we email you. Set a target on any item to
+              get started.
+            </p>
+            <Button asChild className="mt-2">
+              <Link href="/" className="no-underline">
+                Go to your items
+              </Link>
+            </Button>
+          </div>
+        ) : (
+          <p className="rounded-panel bg-surface p-6 text-body text-muted">No alerts match this filter.</p>
+        ))}
 
       {[...groups].map(([label, rows]) => (
         <section key={label} className="flex flex-col gap-2.5">
@@ -111,8 +123,8 @@ async function Alerts({ searchParams }: PageProps<"/alerts">) {
               return (
                 <li
                   key={n.id}
-                  className="flex items-center gap-4 border-b border-hairline px-5 py-4 last:border-b-0 data-[unread=true]:bg-canvas"
-                  data-unread={n.unread}
+                  className="flex items-center gap-4 border-b border-hairline bg-surface px-5 py-4 last:border-b-0 data-[kind=target]:bg-linear-to-r data-[kind=target]:from-brand-from/9 data-[kind=target]:to-brand-to/9"
+                  data-kind={n.kind}
                 >
                   <span
                     className="flex size-11 flex-none items-center justify-center rounded-control data-[kind=drop]:bg-drop-soft data-[kind=drop]:text-drop data-[kind=target]:bg-target-soft data-[kind=target]:text-target"
@@ -140,7 +152,9 @@ async function Alerts({ searchParams }: PageProps<"/alerts">) {
                     </span>
                   </div>
                   {n.unread && (
-                    <span role="img" aria-label="Unread" className="size-2.5 flex-none rounded-control bg-ink" />
+                    <Tag size="sm" className="flex-none bg-unread-soft text-unread">
+                      Unread
+                    </Tag>
                   )}
                   <Link
                     href={`/items/${n.itemId}`}
