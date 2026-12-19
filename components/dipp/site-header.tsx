@@ -9,7 +9,7 @@ import { Tag } from "./tag";
 export function SiteHeader() {
   return (
     <header className="bg-surface">
-      <div className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-x-8 gap-y-3 px-4 py-3 sm:px-6">
+      <div className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-x-3 gap-y-3 px-4 py-3 sm:gap-x-8 sm:px-6">
         <Logo />
         <nav aria-label="Main" className="flex flex-auto gap-1">
           <NavLink href="/" match={["/", "/lists", "/items"]}>

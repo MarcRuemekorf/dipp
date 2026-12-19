@@ -116,12 +116,14 @@ export function AlertForm({
 
         <FieldError>{state?.error}</FieldError>
 
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-body">
-          <Mail aria-hidden className="size-4 text-muted" />
-          <span>Emails go to {email}.</span>
-          <Link href="/profile#notifications" className="font-semibold">
-            Change in settings
-          </Link>
+        <p className="flex items-start gap-2 text-body">
+          <Mail aria-hidden className="mt-[3px] size-4 flex-none text-muted" />
+          <span className="min-w-0 [overflow-wrap:anywhere]">
+            Emails go to {email}.{" "}
+            <Link href="/profile#notifications" className="font-semibold">
+              Change in settings
+            </Link>
+          </span>
         </p>
         <details className="text-caption text-ink-soft">
           <summary className="flex min-h-8 cursor-pointer items-center font-semibold">When does an alert fire?</summary>
