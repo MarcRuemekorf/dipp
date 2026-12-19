@@ -18,7 +18,8 @@ test("add an item, set a target alert, and see it trigger", async ({ page }) => 
   // Add item: name and price come from the shop's JSON-LD
   await page.getByLabel("Add an item").fill(productUrl);
   await page.getByRole("button", { name: "Add item" }).click();
-  const row = page.getByRole("listitem").filter({ hasText: "Ergonomic desk chair" });
+  // Scoped to main: the "… added" toast is a listitem too.
+  const row = page.getByRole("main").getByRole("listitem").filter({ hasText: "Ergonomic desk chair" });
   await expect(row).toContainText("€389");
   await expect(row).toContainText("127.0.0.1");
 
