@@ -283,13 +283,17 @@ export async function getWishlistNames() {
   return data ?? [];
 }
 
+/** Items whose product or shop name contains `q`, across all the user's lists. */
 export async function searchItems(q: string) {
   await getCurrentUser();
+  // Escape LIKE wildcards, then quote the value so commas and brackets can't break the filter.
+  const like = `%${q.replace(/[%_\\]/g, "\\$&")}%`;
+  const pattern = `"${like.replace(/["\\]/g, "\\$&")}"`;
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("items")
     .select(`${ITEM_FIELDS}, wishlist:wishlists!inner(id, name)`)
-    .ilike("product.name", `%${q.replace(/[%_]/g, "\\$&")}%`)
+    .or(`name.ilike.${pattern},shop.ilike.${pattern}`, { referencedTable: "product" })
     .limit(50);
   if (error) throw error;
   return data.map((row) => ({

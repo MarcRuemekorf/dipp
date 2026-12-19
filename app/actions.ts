@@ -5,8 +5,8 @@ import { refresh } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { getCurrentUser } from "@/lib/data";
-import { toNumber } from "@/lib/money";
+import { getCurrentUser, searchItems } from "@/lib/data";
+import { formatPrice, toNumber } from "@/lib/money";
 import { fetchProduct, FetchBlockedError } from "@/lib/pricing/fetch-product";
 import { normalizeProductUrl, shopFromUrl } from "@/lib/pricing/normalize-url";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -329,6 +329,20 @@ export async function restoreItems(snapshots: ItemSnapshot[]) {
     if (alertError) throw alertError;
   }
   refresh();
+}
+
+// ---------------------------------------------------------------------------
+// Search
+// ---------------------------------------------------------------------------
+
+export type SearchSuggestion = { id: string; name: string; listName: string; price: string };
+
+/** The header's live results: the first few matches, ready to show. */
+export async function suggestItems(q: string): Promise<SearchSuggestion[]> {
+  const query = z.string().trim().max(100).parse(q);
+  if (!query) return [];
+  const items = await searchItems(query);
+  return items.slice(0, 5).map((i) => ({ id: i.id, name: i.name, listName: i.listName, price: formatPrice(i.price) }));
 }
 
 // ---------------------------------------------------------------------------
