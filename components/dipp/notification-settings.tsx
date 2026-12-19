@@ -9,7 +9,11 @@ import { Panel, SectionTitle } from "./panel";
 type Settings = { emailAlerts: boolean; dailyDigest: boolean };
 
 const PREFS: { key: keyof Settings; label: string; description: string }[] = [
-  { key: "emailAlerts", label: "Price alerts", description: "An email when an item reaches your alert" },
+  {
+    key: "emailAlerts",
+    label: "Price alert emails",
+    description: "An email when an item reaches its alert. Turning this off pauses emails for every item.",
+  },
   { key: "dailyDigest", label: "Daily digest", description: "Every price change in one email at 09:00" },
 ];
 
