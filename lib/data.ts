@@ -6,8 +6,6 @@ import { formatPercent, formatPrice, percentChange, toNumber } from "@/lib/money
 import { SHARE_TOKEN_PATTERN } from "@/lib/share";
 import { createClient } from "@/lib/supabase/server";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 /** The signed-in user, read once per request. Redirects when signed out. */
 export const getCurrentUser = cache(async () => {
   const supabase = await createClient();
@@ -17,7 +15,7 @@ export const getCurrentUser = cache(async () => {
 });
 
 const ITEM_FIELDS =
-  "id, added_price, added_at, note, position, product:products!inner(id, url, shop, name, image_url, current_price, previous_price, price_changed_at, last_checked_at), alert:alerts(id, type, threshold, base_price, enabled, email)";
+  "id, added_price, added_at, note, position, product:products!inner(id, url, shop, name, image_url, current_price, last_checked_at), alert:alerts(id, type, threshold, base_price, enabled, email)";
 
 type ItemRow = {
   id: string;
@@ -32,8 +30,6 @@ type ItemRow = {
     name: string;
     image_url: string | null;
     current_price: number | string | null;
-    previous_price: number | string | null;
-    price_changed_at: string | null;
     last_checked_at: string | null;
   };
   alert: {
@@ -49,7 +45,6 @@ type ItemRow = {
 function toItemView(row: ItemRow) {
   const addedPrice = toNumber(row.added_price)!;
   const price = toNumber(row.product.current_price) ?? addedPrice;
-  const previous = toNumber(row.product.previous_price);
   const alert = row.alert
     ? {
         ...row.alert,
@@ -57,11 +52,6 @@ function toItemView(row: ItemRow) {
         basePrice: toNumber(row.alert.base_price)!,
       }
     : null;
-  const droppedToday =
-    previous !== null &&
-    price < previous &&
-    row.product.price_changed_at !== null &&
-    Date.now() - Date.parse(row.product.price_changed_at) < DAY_MS;
 
   return {
     id: row.id,
@@ -77,8 +67,6 @@ function toItemView(row: ItemRow) {
     position: row.position,
     lastCheckedAt: row.product.last_checked_at,
     pct: percentChange(addedPrice, price),
-    droppedToday,
-    todayPct: droppedToday ? percentChange(previous, price) : 0,
     alert,
     alertLabel:
       alert && alert.enabled
@@ -111,7 +99,7 @@ function summarize(items: ItemView[]) {
 }
 
 export async function getOverview() {
-  await getCurrentUser();
+  const user = await getCurrentUser();
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("wishlists")
@@ -123,11 +111,19 @@ export async function getOverview() {
     const items = (list.items as unknown as ItemRow[]).map(toItemView).sort(byPosition);
     return { id: list.id, name: list.name, shared: list.share_token !== null, items, ...summarize(items) };
   });
-  const dropsToday = lists
-    .flatMap((list) => list.items.filter((i) => i.droppedToday).map((item) => ({ ...item, listName: list.name })))
-    .sort((a, b) => a.todayPct - b.todayPct);
+  // "New price drops": items with an unread alert (drop or target), largest drop first.
+  const { data: unread, error: unreadError } = await supabase
+    .from("notifications")
+    .select("item_id")
+    .eq("user_id", user.id)
+    .is("read_at", null);
+  if (unreadError) throw unreadError;
+  const unreadIds = new Set(unread.map((n) => n.item_id));
+  const newDrops = lists
+    .flatMap((list) => list.items.filter((i) => unreadIds.has(i.id)).map((item) => ({ ...item, listName: list.name })))
+    .sort((a, b) => a.pct - b.pct);
 
-  return { lists, dropsToday, itemCount: lists.reduce((n, l) => n + l.count, 0) };
+  return { lists, newDrops, itemCount: lists.reduce((n, l) => n + l.count, 0) };
 }
 
 export type ListFilter = "all" | "drop" | "alert";

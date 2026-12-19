@@ -1,53 +1,92 @@
 "use client";
 
-import { Link2 } from "lucide-react";
+import { CircleAlert, Link2 } from "lucide-react";
 import { useActionState, useEffect, useRef } from "react";
 import { toast } from "sonner";
-import { addItem, type ActionState } from "@/app/actions";
+import { addFirstItem, addItem, type ActionState } from "@/app/actions";
 import { Button } from "@/components/ui/button";
-import { Field, FieldError, FieldHint } from "./field";
+import { cn } from "@/lib/utils";
+import { Field, FieldHint } from "./field";
 
-export function AddItemForm({ wishlistId }: { wishlistId: string }) {
-  const [state, action, pending] = useActionState<ActionState, FormData>(addItem, null);
+/**
+ * Paste a product link to track it. On a list it adds to that list; without
+ * a `wishlistId` (the empty overview) it starts "My wishlist".
+ */
+export function AddItemForm({ wishlistId }: { wishlistId?: string }) {
+  const [state, action, pending] = useActionState<ActionState, FormData>(wishlistId ? addItem : addFirstItem, null);
   const formRef = useRef<HTMLFormElement>(null);
+  const first = !wishlistId;
 
   useEffect(() => {
     if (state?.ok) {
       formRef.current?.reset();
-      toast.success("Item added. We'll keep an eye on the price.");
+      toast.success(state.message ?? "Item added");
     }
   }, [state]);
 
+  const error = !pending && state?.error ? state : null;
+
   return (
-    <form ref={formRef} action={action} className="flex flex-col gap-3 rounded-panel bg-surface p-5">
-      <input type="hidden" name="wishlistId" value={wishlistId} />
-      <label htmlFor="add-url" className="text-body font-semibold">
-        Add an item
+    <form
+      ref={formRef}
+      action={action}
+      className={cn("flex flex-col gap-3", first ? "w-full max-w-[560px]" : "rounded-panel bg-surface p-5")}
+    >
+      {wishlistId && <input type="hidden" name="wishlistId" value={wishlistId} />}
+      <label htmlFor="add-url" className={first ? "sr-only" : "text-body font-semibold"}>
+        {first ? "Product link" : "Add an item"}
       </label>
-      <div className="flex flex-wrap gap-2.5">
-        <Field className="flex-[1_1_360px]">
-          <Link2 aria-hidden />
+      <div className={cn("flex flex-wrap gap-2.5", first && "justify-center")}>
+        <Field className={first ? "flex-[1_1_300px] px-5" : "flex-[1_1_360px]"}>
+          {!first && <Link2 aria-hidden />}
           <input
             id="add-url"
             name="url"
             type="url"
             required
-            placeholder="Paste a product link from any shop"
-            aria-invalid={state?.error ? true : undefined}
-            aria-describedby={state?.error ? "add-url-error" : "add-url-hint"}
+            placeholder={first ? "Paste a product link" : "Paste a product link from any shop"}
+            aria-invalid={error ? true : undefined}
+            aria-describedby="add-status"
           />
         </Field>
         <Button type="submit" size="lg" disabled={pending}>
           {pending ? "Adding…" : "Add item"}
         </Button>
       </div>
-      {state?.error ? (
-        <FieldError id="add-url-error">{state.error}</FieldError>
-      ) : (
-        <FieldHint id="add-url-hint">
-          We grab the name, price and image, then check the price every few hours.
-        </FieldHint>
-      )}
+      <div id="add-status" aria-live="polite" className="text-left">
+        {pending ? (
+          <p className="flex items-center gap-2 text-caption text-ink-soft">
+            <svg
+              aria-hidden
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2.4}
+              strokeLinecap="round"
+              className="size-4 spin text-ink"
+            >
+              <path d="M21 12a9 9 0 1 1-6.2-8.6" />
+            </svg>
+            Reading the page. This takes a few seconds.
+          </p>
+        ) : error ? (
+          <AddItemError title={error.errorTitle ?? error.error!} detail={error.errorTitle ? error.error : undefined} />
+        ) : (
+          !first && <FieldHint>We grab the name, price and image, then check the price every few hours.</FieldHint>
+        )}
+      </div>
     </form>
+  );
+}
+
+function AddItemError({ title, detail }: { title: string; detail?: string }) {
+  return (
+    <div role="alert" className="flex items-start gap-2.5 rounded-inner bg-danger-wash px-3.5 py-3">
+      <CircleAlert aria-hidden className="mt-px size-[18px] flex-none text-danger" />
+      <span className="flex flex-col gap-0.5">
+        <strong className="text-body font-semibold text-danger-ink">{title}</strong>
+        {detail && <span className="text-caption leading-[1.45] text-ink-soft">{detail}</span>}
+      </span>
+    </div>
   );
 }

@@ -22,7 +22,11 @@ import {
   wishlistSchema,
 } from "@/lib/validation";
 
-export type ActionState = { ok?: boolean; error?: string; message?: string } | null;
+/**
+ * What a form action reports back. `error` is the line to show; forms that
+ * explain errors in a titled box (adding an item) also get `errorTitle`.
+ */
+export type ActionState = { ok?: boolean; error?: string; errorTitle?: string; message?: string } | null;
 
 const firstIssue = (error: z.ZodError) => error.issues[0]?.message ?? "Something doesn't look right";
 
@@ -140,6 +144,99 @@ export async function setListSharing(wishlistId: string, shared: boolean) {
 // Items
 // ---------------------------------------------------------------------------
 
+type ResolvedProduct = { id: string; name: string; shop: string; price: number };
+
+/**
+ * The product behind a link: reused when someone already tracks it and its
+ * price is fresh, otherwise fetched from the shop now. Errors explain what to do.
+ */
+async function resolveProduct(rawUrl: string): Promise<{ product: ResolvedProduct } | { error: ActionState }> {
+  const url = normalizeProductUrl(rawUrl);
+  const admin = createAdminClient();
+
+  // Shared products: if someone already tracks this URL and it's fresh, reuse it.
+  const { data: existing } = await admin
+    .from("products")
+    .select("id, name, shop, current_price, last_checked_at")
+    .eq("url", url)
+    .maybeSingle();
+  const storedPrice = toNumber(existing?.current_price);
+  const isFresh = existing?.last_checked_at && Date.now() - Date.parse(existing.last_checked_at) < FRESH_MS;
+  if (existing && storedPrice !== null && isFresh) {
+    return { product: { id: existing.id, name: existing.name, shop: existing.shop, price: storedPrice } };
+  }
+
+  let result;
+  try {
+    result = await fetchProduct(url);
+  } catch (err) {
+    if (err instanceof FetchBlockedError) {
+      return {
+        error: {
+          errorTitle: "This shop doesn't allow price checks",
+          error: "We can't read prices from this site. Try the same product at another shop.",
+        },
+      };
+    }
+    return {
+      error: {
+        errorTitle: "We couldn't open this page",
+        error: "We couldn't reach that page. Check the link and try again.",
+      },
+    };
+  }
+  if (!result) {
+    return {
+      error: {
+        errorTitle: "We couldn't find a price on this page",
+        error: "This looks like a category or search page. Open the product itself and paste that link.",
+      },
+    };
+  }
+
+  const now = new Date().toISOString();
+  const shop = shopFromUrl(url);
+  const { data: product, error } = await admin
+    .from("products")
+    .upsert(
+      {
+        url,
+        shop,
+        name: result.product.name,
+        image_url: result.product.imageUrl ?? null,
+        current_price: result.product.price,
+        last_checked_at: now,
+        consecutive_failures: 0,
+      },
+      { onConflict: "url" },
+    )
+    .select("id")
+    .single();
+  if (error) throw error;
+  await admin.from("price_points").insert({ product_id: product.id, price: result.product.price, checked_at: now });
+  return { product: { id: product.id, name: result.product.name, shop, price: result.product.price } };
+}
+
+/** Put a resolved product at the end of a list. */
+async function insertItem(supabase: Supabase, wishlistId: string, product: ResolvedProduct): Promise<ActionState> {
+  const { error } = await supabase.from("items").insert({
+    wishlist_id: wishlistId,
+    product_id: product.id,
+    added_price: product.price,
+    position: await nextPosition(supabase, wishlistId),
+  });
+  if (error?.code === "23505") {
+    return {
+      errorTitle: "Already on this list",
+      error: `${product.name} from ${product.shop} is already here. Paste a different link, or open the item to see its price.`,
+    };
+  }
+  if (error) throw error;
+
+  refresh();
+  return { ok: true, message: `${product.name} added. We'll check its price every few hours.` };
+}
+
 export async function addItem(_prev: ActionState, formData: FormData): Promise<ActionState> {
   await getCurrentUser();
   const parsed = addItemSchema.safeParse({ wishlistId: formData.get("wishlistId"), url: formData.get("url") });
@@ -150,63 +247,25 @@ export async function addItem(_prev: ActionState, formData: FormData): Promise<A
   const { data: list } = await supabase.from("wishlists").select("id").eq("id", parsed.data.wishlistId).maybeSingle();
   if (!list) return { error: "That list doesn't exist." };
 
-  const url = normalizeProductUrl(parsed.data.url);
-  const admin = createAdminClient();
+  const resolved = await resolveProduct(parsed.data.url);
+  if ("error" in resolved) return resolved.error;
+  return insertItem(supabase, list.id, resolved.product);
+}
 
-  // Shared products: if someone already tracks this URL and it's fresh, reuse it.
-  const { data: existing } = await admin
-    .from("products")
-    .select("id, current_price, last_checked_at")
-    .eq("url", url)
-    .maybeSingle();
-  let productId = existing?.id;
-  let price = toNumber(existing?.current_price);
-  const isFresh = existing?.last_checked_at && Date.now() - Date.parse(existing.last_checked_at) < FRESH_MS;
+/** The empty overview's shortcut: one link starts a list called "My wishlist". */
+export async function addFirstItem(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await getCurrentUser();
+  const parsed = addItemSchema.shape.url.safeParse(formData.get("url"));
+  if (!parsed.success) return { error: firstIssue(parsed.error) };
 
-  if (!existing || price === null || !isFresh) {
-    let result;
-    try {
-      result = await fetchProduct(url);
-    } catch (err) {
-      if (err instanceof FetchBlockedError) return { error: "This shop doesn't allow automated price checks." };
-      return { error: "We couldn't reach that page. Check the link and try again." };
-    }
-    if (!result) return { error: "We couldn't find a EUR price on that page." };
+  // Check the link before creating the list, so a bad link leaves nothing behind.
+  const resolved = await resolveProduct(parsed.data);
+  if ("error" in resolved) return resolved.error;
 
-    const now = new Date().toISOString();
-    const { data: product, error } = await admin
-      .from("products")
-      .upsert(
-        {
-          url,
-          shop: shopFromUrl(url),
-          name: result.product.name,
-          image_url: result.product.imageUrl ?? null,
-          current_price: result.product.price,
-          last_checked_at: now,
-          consecutive_failures: 0,
-        },
-        { onConflict: "url" },
-      )
-      .select("id")
-      .single();
-    if (error) throw error;
-    productId = product.id;
-    price = result.product.price;
-    await admin.from("price_points").insert({ product_id: product.id, price, checked_at: now });
-  }
-
-  const { error: insertError } = await supabase.from("items").insert({
-    wishlist_id: list.id,
-    product_id: productId!,
-    added_price: price!,
-    position: await nextPosition(supabase, list.id),
-  });
-  if (insertError?.code === "23505") return { error: "That item is already on this list." };
-  if (insertError) throw insertError;
-
-  refresh();
-  return { ok: true };
+  const supabase = await createClient();
+  const { data: list, error } = await supabase.from("wishlists").insert({ name: "My wishlist" }).select("id").single();
+  if (error) return { error: "Couldn't create the list. Try again." };
+  return insertItem(supabase, list.id, resolved.product);
 }
 
 export async function removeItem(formData: FormData) {
