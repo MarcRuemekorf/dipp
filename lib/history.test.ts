@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lowestSeries } from "./history";
+import { lowestSeries, pointsSinceJoined } from "./history";
 
 const at = (hours: number) => new Date(Date.UTC(2026, 11, 1) + hours * 3_600_000).toISOString();
 
@@ -40,6 +40,27 @@ describe("lowestSeries", () => {
     expect(lowestSeries(points)).toEqual([
       { date: at(0), price: 150 },
       { date: at(6), price: 140 },
+    ]);
+  });
+});
+
+describe("pointsSinceJoined", () => {
+  it("drops points from before a shop joined", () => {
+    const points = [
+      { shopId: "b", date: at(-48), price: 300 },
+      { shopId: "b", date: at(6), price: 320 },
+    ];
+    expect(pointsSinceJoined(points, new Map([["b", at(0)]]))).toEqual([{ shopId: "b", date: at(6), price: 320 }]);
+  });
+
+  it("starts a shop at the price it had when it joined", () => {
+    const points = [
+      { shopId: "b", date: at(-0.001), price: 349 },
+      { shopId: "b", date: at(6), price: 339 },
+    ];
+    expect(pointsSinceJoined(points, new Map([["b", at(0)]]))).toEqual([
+      { shopId: "b", date: at(0), price: 349 },
+      { shopId: "b", date: at(6), price: 339 },
     ]);
   });
 });

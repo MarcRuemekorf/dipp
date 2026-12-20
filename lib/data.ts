@@ -2,11 +2,13 @@ import "server-only";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { alertTriggerPrice } from "@/lib/alerts/evaluate";
-import { lowestSeries, type ShopPoint } from "@/lib/history";
+import { lowestSeries, pointsSinceJoined, type ShopPoint } from "@/lib/history";
 import { formatPercent, formatPrice, percentChange, toNumber } from "@/lib/money";
 import { SHARE_TOKEN_PATTERN } from "@/lib/share";
 import { multiShopItemIds } from "@/lib/shops";
 import { createClient } from "@/lib/supabase/server";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** The signed-in user, read once per request. Redirects when signed out. */
 export const getCurrentUser = cache(async () => {
@@ -241,19 +243,26 @@ export async function getItem(id: string) {
   // History starts when this user added the item, and for each shop when it
   // joined the item; the first point is the added price.
   const joined = new Map(shops.map((shop) => [shop.productId, shop.linkedAt]));
+  // From a day before the item was added: a shop's price when it joined counts.
   const { data: points, error: pointsError } = await supabase
     .from("price_points")
     .select("product_id, price, checked_at")
     .in("product_id", [...joined.keys()])
-    .gt("checked_at", item.addedAt)
+    .gt("checked_at", new Date(Date.parse(item.addedAt) - DAY_MS).toISOString())
     .order("checked_at", { ascending: true });
   if (pointsError) throw pointsError;
 
+  // The item's own shop starts at the added price instead.
+  joined.delete(item.productId);
   const shopPoints: ShopPoint[] = [
     { shopId: item.productId, date: item.addedAt, price: item.addedPrice },
     ...points
-      .filter((p) => p.checked_at > joined.get(p.product_id)!)
+      .filter((p) => p.product_id === item.productId && p.checked_at > item.addedAt)
       .map((p) => ({ shopId: p.product_id, date: p.checked_at, price: toNumber(p.price)! })),
+    ...pointsSinceJoined(
+      points.map((p) => ({ shopId: p.product_id, date: p.checked_at, price: toNumber(p.price)! })),
+      joined,
+    ),
   ];
   const checked = lowestSeries(shopPoints);
   const prices = checked.map((p) => p.price);
