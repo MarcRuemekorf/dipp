@@ -565,6 +565,10 @@ export async function restoreShop(removed: RemovedShop): Promise<ActionState> {
   await getCurrentUser();
   const ids = shopIdsSchema.parse(removed);
   const supabase = await createClient();
+  // RLS would quietly delete nothing on someone else's item; check first, since
+  // the alert evaluation below runs with the service role.
+  const { data: item } = await supabase.from("items").select("id").eq("id", ids.itemId).maybeSingle();
+  if (!item) return { error: "That item doesn't exist." };
   const { error } =
     removed.was === "confirmed"
       ? await supabase.from("item_offers").insert({ item_id: ids.itemId, product_id: ids.productId, kind: "confirmed" })
