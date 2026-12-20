@@ -5,6 +5,7 @@ import { refresh } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { evaluateItemAlerts } from "@/lib/checks/check-product";
 import { getCurrentUser, searchItems } from "@/lib/data";
 import { formatPrice, toNumber } from "@/lib/money";
 import { fetchProduct, FetchBlockedError } from "@/lib/pricing/fetch-product";
@@ -433,6 +434,19 @@ const toPreview = (product: ResolvedProduct): ShopPreview => ({
 });
 
 /**
+ * A shop came or went, so the item's lowest price may have moved: evaluate
+ * its alert now, exactly as a check would, instead of at the next check.
+ * The shop change stands if this fails; the next check evaluates it again.
+ */
+async function reevaluateAlert(itemId: string) {
+  try {
+    await evaluateItemAlerts(createAdminClient(), [itemId]);
+  } catch (err) {
+    console.error("Evaluating the alert after a shop change failed", err);
+  }
+}
+
+/**
  * "Add another shop": read the page, then match it on barcode. A matching
  * barcode links the shop for everyone; without one the user confirms it.
  */
@@ -475,6 +489,7 @@ export async function addShop(_prev: AddShopState, formData: FormData): Promise<
     // The barcode puts it in the set already, unless this user hid it before.
     const { error } = await supabase.from("item_offers").delete().eq("item_id", itemId).eq("product_id", product.id);
     if (error) throw error;
+    await reevaluateAlert(itemId);
     refresh();
     return {
       status: "added",
@@ -499,6 +514,7 @@ export async function confirmShop(itemId: string, productId: string): Promise<Ac
   if (error) return { error: "We couldn't add that shop. Try again." };
   // Read after linking: until then RLS keeps the product out of reach.
   const { data: product } = await supabase.from("products").select("shop").eq("id", ids.productId).maybeSingle();
+  await reevaluateAlert(ids.itemId);
   refresh();
   return { ok: true, message: `${product?.shop ?? "The shop"} added. Its price now counts for your alert.` };
 }
@@ -530,6 +546,7 @@ export async function removeShop(
       ? await supabase.from("item_offers").delete().eq("item_id", ids.itemId).eq("product_id", ids.productId)
       : await supabase.from("item_offers").insert({ item_id: ids.itemId, product_id: ids.productId, kind: "hidden" });
   if (error) throw error;
+  await reevaluateAlert(ids.itemId);
   refresh();
   return { ok: true, removed: { ...ids, was: link.source === "confirmed" ? "confirmed" : "listed" } };
 }
@@ -549,6 +566,7 @@ export async function restoreShop(removed: RemovedShop): Promise<ActionState> {
           .eq("product_id", ids.productId)
           .eq("kind", "hidden");
   if (error) throw error;
+  await reevaluateAlert(ids.itemId);
   refresh();
   return { ok: true };
 }

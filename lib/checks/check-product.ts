@@ -72,14 +72,19 @@ async function markFailure(db: AdminClient, productId: string, failures: number)
     .eq("id", productId);
 }
 
-/**
- * Re-evaluate the alert of every item whose shops include this product,
- * each against that item's lowest counted price, which may be another shop's.
- */
+/** Re-evaluate the alert of every item whose shops include this product. */
 async function evaluateAlertsFor(db: AdminClient, productId: string): Promise<number> {
   const { data: links, error: linkError } = await db.from("item_shops").select("item_id").eq("product_id", productId);
   if (linkError) throw linkError;
-  const itemIds = [...new Set(links.map((link) => link.item_id!))];
+  return evaluateItemAlerts(db, [...new Set(links.map((link) => link.item_id!))]);
+}
+
+/**
+ * Evaluate these items' alerts against each item's lowest counted price,
+ * which may be any of its shops'. Runs after a check, and right away when an
+ * item's shops change. Returns how many notifications it created.
+ */
+export async function evaluateItemAlerts(db: AdminClient, itemIds: string[]): Promise<number> {
   if (itemIds.length === 0) return 0;
 
   const [{ data: bests, error: bestError }, { data: alerts, error }] = await Promise.all([
