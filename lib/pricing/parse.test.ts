@@ -89,4 +89,78 @@ describe("parseProductHtml", () => {
   it("returns null when there is no price", () => {
     expect(parseProductHtml(page(`<title>Just a page</title>`), URL)).toBeNull();
   });
+
+  it("reads the barcode, brand, MPN and stock status", () => {
+    const html = page(
+      jsonLd({
+        "@type": "Product",
+        name: "Trail runner",
+        gtin13: "4006381333931",
+        mpn: "TR-42",
+        brand: { "@type": "Brand", name: "Stride" },
+        offers: { "@type": "Offer", price: 129, priceCurrency: "EUR", availability: "https://schema.org/InStock" },
+      }),
+    );
+    expect(parseProductHtml(html, URL)).toEqual({
+      name: "Trail runner",
+      price: 129,
+      currency: "EUR",
+      gtin: "4006381333931",
+      brand: "Stride",
+      mpn: "TR-42",
+      inStock: true,
+    });
+  });
+
+  it("finds a barcode on the offer and normalises a UPC-A", () => {
+    const html = page(
+      jsonLd({
+        "@type": "Product",
+        name: "Kettle",
+        brand: "Brew",
+        offers: { "@type": "Offer", price: 40, priceCurrency: "EUR", gtin12: "036000291452" },
+      }),
+    );
+    expect(parseProductHtml(html, URL)).toMatchObject({ gtin: "0036000291452", brand: "Brew" });
+  });
+
+  it("ignores a barcode with a wrong check digit", () => {
+    const html = page(
+      jsonLd({
+        "@type": "Product",
+        name: "Kettle",
+        gtin: "4006381333932",
+        offers: { price: 40, priceCurrency: "EUR" },
+      }),
+    );
+    expect(parseProductHtml(html, URL)?.gtin).toBeUndefined();
+  });
+
+  it("treats out of stock and pre-order as not in stock", () => {
+    for (const availability of ["https://schema.org/OutOfStock", "http://schema.org/PreOrder", "SoldOut"]) {
+      const html = page(
+        jsonLd({ "@type": "Product", name: "Kettle", offers: { price: 40, priceCurrency: "EUR", availability } }),
+      );
+      expect(parseProductHtml(html, URL)?.inStock).toBe(false);
+    }
+  });
+
+  it("counts a product as in stock when any offer is", () => {
+    const html = page(
+      jsonLd({
+        "@type": "Product",
+        name: "Kettle",
+        offers: [
+          { price: 40, priceCurrency: "EUR", availability: "https://schema.org/OutOfStock" },
+          { price: 45, priceCurrency: "EUR", availability: "https://schema.org/InStock" },
+        ],
+      }),
+    );
+    expect(parseProductHtml(html, URL)?.inStock).toBe(true);
+  });
+
+  it("leaves stock unknown when no offer says", () => {
+    const html = page(jsonLd({ "@type": "Product", name: "Kettle", offers: { price: 40, priceCurrency: "EUR" } }));
+    expect(parseProductHtml(html, URL)?.inStock).toBeUndefined();
+  });
 });

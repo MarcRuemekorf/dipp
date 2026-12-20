@@ -1,10 +1,24 @@
 import * as cheerio from "cheerio";
 import { scrapedProductSchema, type ScrapedProduct } from "@/lib/validation";
+import { normalizeGtin } from "./gtin";
 import { parsePrice } from "./parse-price";
 
 type JsonObject = Record<string, unknown>;
 // Unvalidated fields as found on the page; Zod decides what we trust.
-type RawProduct = { name?: string; imageUrl?: string; price?: number; currency?: string };
+type RawProduct = {
+  name?: string;
+  imageUrl?: string;
+  price?: number;
+  currency?: string;
+  gtin?: string;
+  brand?: string;
+  mpn?: string;
+  inStock?: boolean;
+};
+
+const GTIN_KEYS = ["gtin13", "gtin14", "gtin12", "gtin8", "gtin"] as const;
+// Anything else (PreOrder, BackOrder, SoldOut, Discontinued, …) can't be bought today.
+const IN_STOCK = ["InStock", "LimitedAvailability", "InStoreOnly", "OnlineOnly"];
 
 const isObject = (v: unknown): v is JsonObject => typeof v === "object" && v !== null && !Array.isArray(v);
 
@@ -44,6 +58,36 @@ function offerPrice(offers: unknown): { price: number; currency?: string } | nul
   return candidates.reduce((low, c) => (c.price < low.price ? c : low));
 }
 
+/** The first valid barcode on the product, then on its offers. */
+function productGtin(node: JsonObject): string | undefined {
+  for (const source of [node, ...walk(node.offers)]) {
+    for (const key of GTIN_KEYS) {
+      const gtin = normalizeGtin(source[key]);
+      if (gtin) return gtin;
+    }
+  }
+  return undefined;
+}
+
+/** In stock when any offer is, out when every offer says so, unknown otherwise. */
+function availability(offers: unknown): boolean | undefined {
+  const states: boolean[] = [];
+  for (const offer of walk(offers)) {
+    if (typeof offer.availability !== "string") continue;
+    // "https://schema.org/InStock", "http://schema.org/InStock" or plain "InStock".
+    const state = offer.availability.split("/").pop() ?? "";
+    states.push(IN_STOCK.includes(state));
+  }
+  return states.length === 0 ? undefined : states.some(Boolean);
+}
+
+function brandName(brand: unknown): string | undefined {
+  if (typeof brand === "string") return brand;
+  if (Array.isArray(brand)) return brandName(brand[0]);
+  if (isObject(brand) && typeof brand.name === "string") return brand.name;
+  return undefined;
+}
+
 function fromJsonLd($: cheerio.CheerioAPI): RawProduct {
   for (const el of $('script[type="application/ld+json"]').toArray()) {
     let doc: unknown;
@@ -60,6 +104,10 @@ function fromJsonLd($: cheerio.CheerioAPI): RawProduct {
         imageUrl: firstString(node.image),
         price: offer?.price,
         currency: offer?.currency,
+        gtin: productGtin(node),
+        brand: brandName(node.brand),
+        mpn: typeof node.mpn === "string" ? node.mpn : undefined,
+        inStock: availability(node.offers),
       };
     }
   }
@@ -98,6 +146,11 @@ export function parseProductHtml(html: string, pageUrl: string): ScrapedProduct 
     price: ld.price ?? meta.price,
     currency: (ld.currency ?? meta.currency ?? "EUR").toUpperCase(),
     imageUrl: imageUrl ? new URL(imageUrl, pageUrl).toString() : undefined,
+    gtin: ld.gtin,
+    // Clipped rather than rejected: a long brand shouldn't cost us the price.
+    brand: ld.brand?.trim().slice(0, 200) || undefined,
+    mpn: ld.mpn?.trim().slice(0, 100) || undefined,
+    inStock: ld.inStock,
   });
   return result.success ? result.data : null;
 }
