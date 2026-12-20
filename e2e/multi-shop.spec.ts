@@ -161,3 +161,70 @@ test("the alert follows the lowest counted price across shops", async ({ page })
   await page.goto("/alerts");
   await expect(page.getByText("Trail runner hit your target and is now €279 at localhost")).toBeVisible();
 });
+
+test("adding a shop below the target fires the alert right away", async ({ page }) => {
+  const stamp = Date.now();
+  const gtin = uniqueGtin();
+  const shopA = `${SHOP}/products/runner-${stamp}?gtin=${gtin}&name=Trail+runner`;
+  const shopB = `${SHOP_B}/products/runner-${stamp}-b?gtin=${gtin}&name=Trail+runner`;
+  await setShopPrice(279, new URL(shopB).pathname);
+  await trackItem(page, `e2e-shop-add-alert-${stamp}@example.com`, shopA);
+
+  await page.getByLabel("Notify me when the price is at or below").fill("299");
+  await page.getByRole("button", { name: "Save alert" }).click();
+  await expect(page.getByText("Alert saved")).toBeVisible();
+
+  // No check runs: linking the shop evaluates the alert against the new lowest price.
+  await addShop(page, shopB);
+  const shopBId = await productId(shopB);
+  const { data: notifications } = await admin()
+    .from("notifications")
+    .select("kind, price, product_id")
+    .eq("product_id", shopBId);
+  expect(notifications).toEqual([{ kind: "target", price: 279, product_id: shopBId }]);
+
+  await page.goto("/alerts");
+  await expect(page.getByText("Trail runner hit your target and is now €279 at localhost")).toBeVisible();
+});
+
+test("undoing an item's removal brings back its confirmed and hidden shops", async ({ page }) => {
+  const stamp = Date.now();
+  const gtin = uniqueGtin();
+  const shopA = `${SHOP}/products/runner-${stamp}?gtin=${gtin}&name=Trail+runner`;
+  await trackItem(page, `e2e-shop-undo-${stamp}@example.com`, shopA);
+  const prices = page.getByRole("region", { name: "Prices overview" });
+
+  // A shared shop, hidden for this user
+  await addShop(page, `${SHOP_B}/products/runner-${stamp}-b?gtin=${gtin}&name=Trail+runner`);
+  await expect(prices.getByRole("listitem")).toHaveCount(2);
+  await prices
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("link", { name: "View at localhost" }) })
+    .getByRole("button", { name: "Options for localhost" })
+    .click();
+  await page.getByRole("menuitem", { name: "Hide shop" }).click();
+  await expect(prices.getByRole("listitem")).toHaveCount(1);
+
+  // A confirmed shop
+  await addShop(page, `${SHOP_B}/products/plain-${stamp}?name=Trail+runner`);
+  await prices.getByRole("button", { name: "Yes, same product" }).click();
+  await expect(prices.getByRole("listitem")).toHaveCount(2);
+
+  const itemId = page.url().split("/items/")[1];
+  const offers = async () => {
+    const { data } = await admin().from("item_offers").select("kind").eq("item_id", itemId).order("kind");
+    return data!.map((offer) => offer.kind);
+  };
+  expect(await offers()).toEqual(["confirmed", "hidden"]);
+
+  await page.getByRole("button", { name: "Remove from list" }).click();
+  await expect(page.getByText("Removed from Running. Its alert is off.")).toBeVisible();
+  expect(await offers()).toEqual([]);
+
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByText("Removed from Running.")).toBeHidden();
+  expect(await offers()).toEqual(["confirmed", "hidden"]);
+  await page.reload();
+  await expect(prices.getByRole("listitem")).toHaveCount(2);
+  await expect(prices.getByText("Confirmed by you, only you see this")).toBeVisible();
+});
