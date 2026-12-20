@@ -32,15 +32,18 @@ export async function checkProduct(db: AdminClient, productId: string): Promise<
     return { status: "no-price" };
   }
 
-  const price = result.product.price;
+  const { price, gtin, brand, mpn, inStock } = result.product;
   const now = new Date().toISOString();
   const previous = toNumber(product.current_price);
   const changed = previous !== null && previous !== price;
 
-  const { error: pointError } = await db
-    .from("price_points")
-    .insert({ product_id: product.id, price, checked_at: now });
-  if (pointError) throw pointError;
+  // An out-of-stock price can't be bought, so it stays out of the history.
+  if (inStock !== false) {
+    const { error: pointError } = await db
+      .from("price_points")
+      .insert({ product_id: product.id, price, checked_at: now });
+    if (pointError) throw pointError;
+  }
 
   const { error: updateError } = await db
     .from("products")
@@ -48,12 +51,17 @@ export async function checkProduct(db: AdminClient, productId: string): Promise<
       current_price: price,
       last_checked_at: now,
       consecutive_failures: 0,
+      in_stock: inStock ?? null,
+      // Keep what we knew when a page briefly leaves these out.
+      ...(gtin ? { gtin } : {}),
+      ...(brand ? { brand } : {}),
+      ...(mpn ? { mpn } : {}),
       ...(changed ? { previous_price: previous, price_changed_at: now } : {}),
     })
     .eq("id", product.id);
   if (updateError) throw updateError;
 
-  const notifications = await evaluateAlertsFor(db, product.id, price);
+  const notifications = await evaluateAlertsFor(db, product.id);
   return { status: "checked", price, notifications };
 }
 
@@ -64,17 +72,36 @@ async function markFailure(db: AdminClient, productId: string, failures: number)
     .eq("id", productId);
 }
 
-async function evaluateAlertsFor(db: AdminClient, productId: string, price: number): Promise<number> {
-  const { data: alerts, error } = await db
-    .from("alerts")
-    .select(
-      "id, type, threshold, base_price, enabled, email, last_triggered_price, item:items!inner(id, added_price, product_id, product:products!inner(name, url), wishlist:wishlists!inner(user_id, name))",
-    )
-    .eq("item.product_id", productId);
+/**
+ * Re-evaluate the alert of every item whose shops include this product,
+ * each against that item's lowest counted price, which may be another shop's.
+ */
+async function evaluateAlertsFor(db: AdminClient, productId: string): Promise<number> {
+  const { data: links, error: linkError } = await db.from("item_shops").select("item_id").eq("product_id", productId);
+  if (linkError) throw linkError;
+  const itemIds = [...new Set(links.map((link) => link.item_id!))];
+  if (itemIds.length === 0) return 0;
+
+  const [{ data: bests, error: bestError }, { data: alerts, error }] = await Promise.all([
+    db.from("item_best").select("item_id, product_id, shop, url, price, counted, shop_count").in("item_id", itemIds),
+    db
+      .from("alerts")
+      .select(
+        "id, type, threshold, base_price, enabled, email, last_triggered_price, item:items!inner(id, added_price, product:products!inner(name), wishlist:wishlists!inner(user_id, name))",
+      )
+      .in("item_id", itemIds),
+  ]);
+  if (bestError) throw bestError;
   if (error) throw error;
+  const bestByItem = new Map(bests.map((best) => [best.item_id!, best]));
 
   let created = 0;
   for (const alert of alerts) {
+    const best = bestByItem.get(alert.item.id);
+    const price = toNumber(best?.price ?? null);
+    // No shop with a current price: nothing to compare, and nothing to re-arm on.
+    if (!best?.counted || price === null) continue;
+
     const addedPrice = toNumber(alert.item.added_price) ?? price;
     const outcome = evaluateAlert(
       {
@@ -98,6 +125,7 @@ async function evaluateAlertsFor(db: AdminClient, productId: string, price: numb
       .insert({
         user_id: alert.item.wishlist.user_id,
         item_id: alert.item.id,
+        product_id: best.product_id,
         kind: outcome.kind,
         price,
         pct: outcome.pct,
@@ -112,7 +140,9 @@ async function evaluateAlertsFor(db: AdminClient, productId: string, price: numb
         userId: alert.item.wishlist.user_id,
         itemId: alert.item.id,
         productName: alert.item.product.name,
-        productUrl: alert.item.product.url,
+        // Named only when there's a choice of shops, so single-shop alerts read as before.
+        shop: (best.shop_count ?? 1) > 1 ? (best.shop ?? undefined) : undefined,
+        shopUrl: best.url!,
         listName: alert.item.wishlist.name,
         kind: outcome.kind,
         price,
