@@ -23,6 +23,7 @@ export function AlertForm({
   email,
   shop,
   countedCount,
+  hasCurrentPrice,
 }: {
   itemId: string;
   /** Today's lowest counted price across the item's shops. */
@@ -32,6 +33,8 @@ export function AlertForm({
   shop?: string;
   /** How many shops have a current price (multi-shop items only). */
   countedCount: number;
+  /** False when no shop is in stock with a recent check: there's no price to compare with. */
+  hasCurrentPrice: boolean;
   alert: AlertValue | null;
   /** Where alert emails go; the profile page decides whether they're sent. */
   email: string;
@@ -50,8 +53,10 @@ export function AlertForm({
 
   const targetValue = Number(target.replace(",", "."));
   const below = price - targetValue;
-  const targetHint =
-    Number.isFinite(targetValue) && targetValue > 0
+  const waiting = "No shop has a current price, so the alert waits until one does.";
+  const targetHint = !hasCurrentPrice
+    ? waiting
+    : Number.isFinite(targetValue) && targetValue > 0
       ? below > 0
         ? shop
           ? `That's ${formatPrice(below)} (${Math.round((below / price) * 100)}%) below today's lowest price: ${formatPrice(price)} at ${shop}.`
@@ -117,9 +122,11 @@ export function AlertForm({
             </div>
             <input type="hidden" name="threshold" value={pct} />
             <FieldHint>
-              {shop
-                ? `You'll hear from us at ${formatPrice(pctPrice)} or less (−${pct}% from today's lowest price, ${formatPrice(price)}).`
-                : `You'll hear from us at ${formatPrice(pctPrice)} or less (−${pct}% from today's ${formatPrice(price)}).`}
+              {!hasCurrentPrice
+                ? waiting
+                : shop
+                  ? `You'll hear from us at ${formatPrice(pctPrice)} or less (−${pct}% from today's lowest price, ${formatPrice(price)}).`
+                  : `You'll hear from us at ${formatPrice(pctPrice)} or less (−${pct}% from today's ${formatPrice(price)}).`}
             </FieldHint>
           </div>
         )}

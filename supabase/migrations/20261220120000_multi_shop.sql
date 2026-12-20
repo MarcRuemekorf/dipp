@@ -77,7 +77,8 @@ where not exists (
 order by m.item_id, m.product_id, m.rank;
 
 -- One row per item: its lowest counted shop, or when none counts, the shop
--- with the most recent known price (counted = false tells them apart).
+-- with the most recent known price, preferring one that wasn't out of stock
+-- (counted = false tells them apart).
 create view public.item_best with (security_invoker = true) as
 select distinct on (s.item_id)
   s.item_id,
@@ -96,6 +97,7 @@ order by
   s.counted desc,
   p.current_price is null,
   case when s.counted then p.current_price end,
+  p.in_stock is false,
   p.last_checked_at desc nulls last,
   s.source = 'own' desc,
   s.product_id;

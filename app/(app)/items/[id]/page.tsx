@@ -94,6 +94,7 @@ async function Item({ params }: PageProps<"/items/[id]">) {
             lowest={item.lowest}
             shop={multiShop ? item.shop : undefined}
             countedCount={item.countedCount}
+            hasCurrentPrice={item.hasCurrentPrice}
             email={profile.email}
             alert={
               item.alert
