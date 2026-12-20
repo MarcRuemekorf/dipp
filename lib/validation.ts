@@ -40,6 +40,17 @@ export const itemSnapshotSchema = z.object({
       last_triggered_price: z.coerce.number().nullable(),
     })
     .nullable(),
+  /** Confirmed and hidden shops; they cascade with the item, so undo puts them back. */
+  offers: z
+    .array(
+      z.object({
+        product_id: z.uuid(),
+        kind: z.enum(["confirmed", "hidden"]),
+        created_at: z.string(),
+      }),
+    )
+    .max(100)
+    .default([]),
 });
 
 export type ItemSnapshot = z.infer<typeof itemSnapshotSchema>;

@@ -328,7 +328,7 @@ export async function reorderItems(wishlistId: string, itemIds: string[]) {
 }
 
 const SNAPSHOT_FIELDS =
-  "id, wishlist_id, product_id, added_price, added_at, note, position, alert:alerts(type, threshold, base_price, enabled, email, last_triggered_price)";
+  "id, wishlist_id, product_id, added_price, added_at, note, position, alert:alerts(type, threshold, base_price, enabled, email, last_triggered_price), offers:item_offers(product_id, kind, created_at)";
 
 type MoveResult = { ok: true; snapshots: ItemSnapshot[] } | { ok: false; error: string };
 
@@ -382,7 +382,8 @@ export async function removeItems(itemIds: string[], { stay = false }: { stay?: 
 }
 
 /**
- * Undo a move or remove: put items back exactly as snapshotted, alerts too.
+ * Undo a move or remove: put items back exactly as snapshotted, alerts and
+ * confirmed or hidden shops too.
  * Notifications an item had before removal are gone (they cascade).
  */
 export async function restoreItems(snapshots: ItemSnapshot[]) {
@@ -407,6 +408,14 @@ export async function restoreItems(snapshots: ItemSnapshot[]) {
   if (alerts.length > 0) {
     const { error: alertError } = await supabase.from("alerts").upsert(alerts, { onConflict: "item_id" });
     if (alertError) throw alertError;
+  }
+
+  const offers = rows.flatMap((r) => r.offers.map((offer) => ({ ...offer, item_id: r.id })));
+  if (offers.length > 0) {
+    const { error: offerError } = await supabase
+      .from("item_offers")
+      .upsert(offers, { onConflict: "item_id,product_id" });
+    if (offerError) throw offerError;
   }
   refresh();
 }
