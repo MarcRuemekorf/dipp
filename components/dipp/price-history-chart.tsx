@@ -44,7 +44,16 @@ function monthTicks(from: number, to: number) {
  * Price since the item was added, ending today. The added price and today's
  * price are marked; the alert's trigger price is a dashed line with its own pill.
  */
-export function PriceHistoryChart({ history, targetPrice }: { history: Point[]; targetPrice: number | null }) {
+export function PriceHistoryChart({
+  history,
+  targetPrice,
+  acrossShops = false,
+}: {
+  history: Point[];
+  targetPrice: number | null;
+  /** The line is the lowest price across the item's shops. */
+  acrossShops?: boolean;
+}) {
   const data = history.map((p) => ({ t: Date.parse(p.date), price: p.price }));
   const prices = data.map((d) => d.price).concat(targetPrice ?? []);
   const pad = Math.max(5, (Math.max(...prices) - Math.min(...prices)) * 0.15);
@@ -57,7 +66,8 @@ export function PriceHistoryChart({ history, targetPrice }: { history: Point[]; 
   const ticks = [first.t, ...monthTicks(first.t, last.t), last.t];
 
   const summary =
-    `Price since you added it on ${day.format(first.t)}: from ${formatPrice(first.price)} ` +
+    `${acrossShops ? "Lowest price across your shops" : "Price"} since you added it on ${day.format(first.t)}: ` +
+    `from ${formatPrice(first.price)} ` +
     `to ${formatPrice(last.price)} today, lowest ${formatPrice(Math.min(...data.map((d) => d.price)))}` +
     (targetPrice !== null ? `. Target ${formatPrice(targetPrice)}.` : ".");
 

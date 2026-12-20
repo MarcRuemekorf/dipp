@@ -9,6 +9,13 @@ export const addItemSchema = z.object({
   url: z.url({ protocol: /^https?$/, error: "Paste a link that starts with http(s)://" }).trim(),
 });
 
+export const addShopSchema = z.object({
+  itemId: z.uuid(),
+  url: addItemSchema.shape.url,
+});
+
+export const shopIdsSchema = z.object({ itemId: z.uuid(), productId: z.uuid() });
+
 export const itemNoteSchema = z.object({
   itemId: z.uuid(),
   note: z.string().trim().max(280, "Keep the note under 280 characters"),

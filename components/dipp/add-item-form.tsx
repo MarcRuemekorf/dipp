@@ -81,7 +81,8 @@ export function AddItemForm({ wishlistId }: { wishlistId?: string }) {
   );
 }
 
-function AddItemError({ title, detail }: { title: string; detail?: string }) {
+/** The red box for a link we can't use; adding a shop shows the same one. */
+export function AddItemError({ title, detail }: { title: string; detail?: string }) {
   return (
     <div role="alert" className="flex items-start gap-2.5 rounded-inner bg-danger-wash px-3.5 py-3">
       <CircleAlert aria-hidden className="mt-px size-[18px] flex-none text-danger" />
