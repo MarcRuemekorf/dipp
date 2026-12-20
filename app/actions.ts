@@ -490,7 +490,6 @@ export async function confirmShop(itemId: string, productId: string): Promise<Ac
   await getCurrentUser();
   const ids = shopIdsSchema.parse({ itemId, productId });
   const supabase = await createClient();
-  const { data: product } = await supabase.from("products").select("shop").eq("id", ids.productId).maybeSingle();
   const { error } = await supabase
     .from("item_offers")
     .upsert(
@@ -498,6 +497,8 @@ export async function confirmShop(itemId: string, productId: string): Promise<Ac
       { onConflict: "item_id,product_id" },
     );
   if (error) return { error: "We couldn't add that shop. Try again." };
+  // Read after linking: until then RLS keeps the product out of reach.
+  const { data: product } = await supabase.from("products").select("shop").eq("id", ids.productId).maybeSingle();
   refresh();
   return { ok: true, message: `${product?.shop ?? "The shop"} added. Its price now counts for your alert.` };
 }
@@ -584,7 +585,7 @@ export async function saveAlert(_prev: ActionState, formData: FormData): Promise
   const [{ data: item }, { data: best }] = await Promise.all([
     supabase
       .from("items")
-      .select("id, product:products!inner(current_price)")
+      .select("id, product:products!items_product_id_fkey!inner(current_price)")
       .eq("id", parsed.data.itemId)
       .maybeSingle(),
     // Percent alerts count down from today's lowest price across the item's shops.

@@ -23,7 +23,7 @@ export const dailyDigest = schedules.task({
       const { data: rows, error: rowsError } = await db
         .from("notifications")
         .select(
-          "kind, price, pct, shop:products(shop), item:items!inner(id, product:products!inner(name), wishlist:wishlists!inner(name))",
+          "kind, price, pct, shop:products!notifications_product_id_fkey(shop), item:items!inner(id, product:products!items_product_id_fkey!inner(name), wishlist:wishlists!inner(name))",
         )
         .eq("user_id", profile.user_id)
         .gt("created_at", since)

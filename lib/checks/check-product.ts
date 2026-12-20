@@ -87,7 +87,7 @@ async function evaluateAlertsFor(db: AdminClient, productId: string): Promise<nu
     db
       .from("alerts")
       .select(
-        "id, type, threshold, base_price, enabled, email, last_triggered_price, item:items!inner(id, added_price, product:products!inner(name), wishlist:wishlists!inner(user_id, name))",
+        "id, type, threshold, base_price, enabled, email, last_triggered_price, item:items!inner(id, added_price, product:products!items_product_id_fkey!inner(name), wishlist:wishlists!inner(user_id, name))",
       )
       .in("item_id", itemIds),
   ]);

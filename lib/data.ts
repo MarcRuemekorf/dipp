@@ -17,7 +17,7 @@ export const getCurrentUser = cache(async () => {
 });
 
 const ITEM_FIELDS =
-  "id, added_price, added_at, note, position, product:products!inner(id, url, shop, name, image_url, current_price, last_checked_at), alert:alerts(id, type, threshold, base_price, enabled, email)";
+  "id, added_price, added_at, note, position, product:products!items_product_id_fkey!inner(id, url, shop, name, image_url, current_price, last_checked_at), alert:alerts(id, type, threshold, base_price, enabled, email)";
 
 type ItemRow = {
   id: string;
@@ -319,7 +319,7 @@ export async function getNotifications(filter: NotificationFilter = "all") {
   let query = supabase
     .from("notifications")
     .select(
-      "id, kind, price, pct, read_at, created_at, shop:products(shop), item:items!inner(id, product:products!inner(name), wishlist:wishlists!inner(name))",
+      "id, kind, price, pct, read_at, created_at, shop:products!notifications_product_id_fkey(shop), item:items!inner(id, product:products!items_product_id_fkey!inner(name), wishlist:wishlists!inner(name))",
     )
     .eq("user_id", user.id)
     .order("created_at", { ascending: false })

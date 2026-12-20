@@ -6,8 +6,16 @@ export const SHOP = "http://127.0.0.1:4010";
 
 export const admin = () => createAdminClient();
 
-export async function setShopPrice(price: number) {
-  await fetch(`${SHOP}/price`, { method: "POST", body: JSON.stringify({ price }) });
+/** Set the fixture shop's price: for every page, or only for `path` ("/products/x"). */
+export async function setShopPrice(price: number, path?: string) {
+  await fetch(`${SHOP}/price`, { method: "POST", body: JSON.stringify({ price, path }) });
+}
+
+/** A valid EAN-13 no other run uses: barcode shops are shared by everyone tracking them. */
+export function uniqueGtin(): string {
+  const body = `${Date.now()}${Math.floor(Math.random() * 10)}`.slice(-12);
+  const sum = [...body].reduce((total, digit, i) => total + Number(digit) * (i % 2 === 0 ? 1 : 3), 0);
+  return body + ((10 - (sum % 10)) % 10);
 }
 
 /** The sign-in link from the newest email to `email` in the local Mailpit inbox. */
