@@ -413,11 +413,15 @@ export async function saveAlert(_prev: ActionState, formData: FormData): Promise
   if (!parsed.success) return { error: firstIssue(parsed.error) };
 
   const supabase = await createClient();
-  const { data: item } = await supabase
-    .from("items")
-    .select("id, product:products!inner(current_price)")
-    .eq("id", parsed.data.itemId)
-    .maybeSingle();
+  const [{ data: item }, { data: best }] = await Promise.all([
+    supabase
+      .from("items")
+      .select("id, product:products!inner(current_price)")
+      .eq("id", parsed.data.itemId)
+      .maybeSingle(),
+    // Percent alerts count down from today's lowest price across the item's shops.
+    supabase.from("item_best").select("price").eq("item_id", parsed.data.itemId).maybeSingle(),
+  ]);
   if (!item) return { error: "That item doesn't exist." };
 
   const { error } = await supabase.from("alerts").upsert(
@@ -425,7 +429,7 @@ export async function saveAlert(_prev: ActionState, formData: FormData): Promise
       item_id: item.id,
       type: parsed.data.type,
       threshold: parsed.data.threshold,
-      base_price: toNumber(item.product.current_price) ?? 0,
+      base_price: toNumber(best?.price ?? item.product.current_price) ?? 0,
       enabled: parsed.data.enabled,
       // Whether alert emails go out is the profile's "Price alert emails" setting.
       email: true,
