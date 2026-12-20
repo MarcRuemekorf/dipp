@@ -28,13 +28,12 @@ export const checkPrices = schedules.task({
     const db = createAdminClient();
     const staleBefore = new Date(payload.timestamp.getTime() - 5 * 60 * 60 * 1000).toISOString();
 
-    // Only products someone still tracks (inner join on items), oldest first.
-    const { data: products, error } = await db
-      .from("products")
-      .select("id, url, items!inner(id)")
-      .or(`last_checked_at.is.null,last_checked_at.lt.${staleBefore}`)
-      .lt("consecutive_failures", MAX_CONSECUTIVE_FAILURES)
-      .order("last_checked_at", { ascending: true, nullsFirst: true });
+    // Every shop in some item's set (its own product, barcode matches and
+    // confirmed shops), oldest first.
+    const { data: products, error } = await db.rpc("products_to_check", {
+      p_stale_before: staleBefore,
+      p_max_failures: MAX_CONSECUTIVE_FAILURES,
+    });
     if (error) throw error;
 
     const slot = payload.timestamp.toISOString();

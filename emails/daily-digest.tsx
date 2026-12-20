@@ -7,6 +7,8 @@ export type DigestEntry = {
   productName: string;
   listName: string;
   kind: "target" | "drop";
+  /** Set for items with 2 or more shops. */
+  shop?: string;
   price: number;
   pct: number;
 };

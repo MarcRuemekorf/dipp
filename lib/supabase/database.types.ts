@@ -43,6 +43,32 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"item_offers": {
+                  Row: {
+                    "created_at": string,"item_id": string,"kind": string,"product_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"item_id": string,"kind": string,"product_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"item_id"?: string,"kind"?: string,"product_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "item_offers_item_id_fkey"
+      columns: ["item_id"]
+isOneToOne: false
+      referencedRelation: "items"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "item_offers_product_id_fkey"
+      columns: ["product_id"]
+isOneToOne: false
+      referencedRelation: "products"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"items": {
                   Row: {
                     "added_at": string,"added_price": number,"id": string,"note": string | null,"position": number,"product_id": string,"wishlist_id": string
@@ -71,14 +97,14 @@ isOneToOne: false
                   ]
                 },"notifications": {
                   Row: {
-                    "created_at": string,"emailed_at": string | null,"id": string,"item_id": string,"kind": Database["public"]['Enums']["notification_kind"],"pct": number,"price": number,"read_at": string | null,"user_id": string
+                    "created_at": string,"emailed_at": string | null,"id": string,"item_id": string,"kind": Database["public"]['Enums']["notification_kind"],"pct": number,"price": number,"product_id": string | null,"read_at": string | null,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"emailed_at"?: string | null,"id"?: string,"item_id": string,"kind": Database["public"]['Enums']["notification_kind"],"pct": number,"price": number,"read_at"?: string | null,"user_id": string
+                    "created_at"?: string,"emailed_at"?: string | null,"id"?: string,"item_id": string,"kind": Database["public"]['Enums']["notification_kind"],"pct": number,"price": number,"product_id"?: string | null,"read_at"?: string | null,"user_id": string
                   }
                   Update: {
-                    "created_at"?: string,"emailed_at"?: string | null,"id"?: string,"item_id"?: string,"kind"?: Database["public"]['Enums']["notification_kind"],"pct"?: number,"price"?: number,"read_at"?: string | null,"user_id"?: string
+                    "created_at"?: string,"emailed_at"?: string | null,"id"?: string,"item_id"?: string,"kind"?: Database["public"]['Enums']["notification_kind"],"pct"?: number,"price"?: number,"product_id"?: string | null,"read_at"?: string | null,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -86,6 +112,12 @@ isOneToOne: false
       columns: ["item_id"]
 isOneToOne: false
       referencedRelation: "items"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "notifications_product_id_fkey"
+      columns: ["product_id"]
+isOneToOne: false
+      referencedRelation: "products"
       referencedColumns: ["id"]
     }
                   ]
@@ -111,14 +143,14 @@ isOneToOne: false
                   ]
                 },"products": {
                   Row: {
-                    "consecutive_failures": number,"created_at": string,"currency": string,"current_price": number | null,"id": string,"image_url": string | null,"last_checked_at": string | null,"name": string,"previous_price": number | null,"price_changed_at": string | null,"shop": string,"url": string
+                    "brand": string | null,"consecutive_failures": number,"created_at": string,"currency": string,"current_price": number | null,"gtin": string | null,"id": string,"image_url": string | null,"in_stock": boolean | null,"last_checked_at": string | null,"mpn": string | null,"name": string,"previous_price": number | null,"price_changed_at": string | null,"shop": string,"url": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "consecutive_failures"?: number,"created_at"?: string,"currency"?: string,"current_price"?: number | null,"id"?: string,"image_url"?: string | null,"last_checked_at"?: string | null,"name": string,"previous_price"?: number | null,"price_changed_at"?: string | null,"shop": string,"url": string
+                    "brand"?: string | null,"consecutive_failures"?: number,"created_at"?: string,"currency"?: string,"current_price"?: number | null,"gtin"?: string | null,"id"?: string,"image_url"?: string | null,"in_stock"?: boolean | null,"last_checked_at"?: string | null,"mpn"?: string | null,"name": string,"previous_price"?: number | null,"price_changed_at"?: string | null,"shop": string,"url": string
                   }
                   Update: {
-                    "consecutive_failures"?: number,"created_at"?: string,"currency"?: string,"current_price"?: number | null,"id"?: string,"image_url"?: string | null,"last_checked_at"?: string | null,"name"?: string,"previous_price"?: number | null,"price_changed_at"?: string | null,"shop"?: string,"url"?: string
+                    "brand"?: string | null,"consecutive_failures"?: number,"created_at"?: string,"currency"?: string,"current_price"?: number | null,"gtin"?: string | null,"id"?: string,"image_url"?: string | null,"in_stock"?: boolean | null,"last_checked_at"?: string | null,"mpn"?: string | null,"name"?: string,"previous_price"?: number | null,"price_changed_at"?: string | null,"shop"?: string,"url"?: string
                   }
                   Relationships: [
                     
@@ -154,7 +186,23 @@ isOneToOne: false
                 }
           }
           Views: {
-            [_ in never]: never
+            "item_best": {
+                  Row: {
+                    "counted": boolean | null,"counted_count": number | null,"item_id": string | null,"last_checked_at": string | null,"price": number | null,"product_id": string | null,"shop": string,"shop_count": number | null,"url": string
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    
+                  ]
+                },"item_shops": {
+                  Row: {
+                    "counted": boolean | null,"item_id": string | null,"linked_at": string | null,"product_id": string | null,"source": string | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    
+                  ]
+                }
           }
           Functions: {
             "owns_item":
@@ -162,6 +210,11 @@ isOneToOne: false
                            },
 "owns_wishlist":
 { Args: { "p_wishlist_id": string }; Returns: boolean
+                           },
+"products_to_check":
+{ Args: { "p_max_failures": number,"p_stale_before": string }; Returns: {
+              "id": string,"url": string
+            }[]
                            },
 "reorder_items":
 { Args: { "p_item_ids": (string)[],"p_wishlist_id": string }; Returns: undefined

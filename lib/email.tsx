@@ -36,7 +36,9 @@ export type AlertEmailInput = {
   userId: string;
   itemId: string;
   productName: string;
-  productUrl: string;
+  /** The shop with the price; set only when the item has 2 or more shops. */
+  shop?: string;
+  shopUrl: string;
   listName: string;
   kind: "target" | "drop";
   price: number;
@@ -55,7 +57,7 @@ export async function sendAlertEmail(db: AdminClient, input: AlertEmailInput): P
   return deliver(
     email,
     `${input.productName} ${alertSentence(input)}`,
-    <PriceAlertEmail {...input} itemUrl={`${siteUrl()}/items/${input.itemId}`} shopUrl={input.productUrl} />,
+    <PriceAlertEmail {...input} itemUrl={`${siteUrl()}/items/${input.itemId}`} />,
   );
 }
 

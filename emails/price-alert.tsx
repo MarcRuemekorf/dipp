@@ -10,11 +10,15 @@ export type PriceAlertEmailProps = {
   addedPrice: number;
   pct: number;
   itemUrl: string;
+  /** Named when the item has 2 or more shops: "dropped to €128 at Stride Sports". */
+  shop?: string;
   shopUrl: string;
 };
 
-export function alertSentence({ kind, price }: Pick<PriceAlertEmailProps, "kind" | "price">) {
-  return kind === "target" ? `hit your target and is now ${formatPrice(price)}` : `dropped to ${formatPrice(price)}`;
+export function alertSentence({ kind, price, shop }: Pick<PriceAlertEmailProps, "kind" | "price" | "shop">) {
+  const sentence =
+    kind === "target" ? `hit your target and is now ${formatPrice(price)}` : `dropped to ${formatPrice(price)}`;
+  return shop ? `${sentence} at ${shop}` : sentence;
 }
 
 export default function PriceAlertEmail(props: PriceAlertEmailProps) {
@@ -81,5 +85,6 @@ PriceAlertEmail.PreviewProps = {
   addedPrice: 389,
   pct: -15,
   itemUrl: "http://localhost:3100/items/preview",
+  shop: "Stride Sports",
   shopUrl: "https://example.com",
 } satisfies PriceAlertEmailProps;

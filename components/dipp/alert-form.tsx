@@ -21,10 +21,20 @@ export function AlertForm({
   lowest,
   alert,
   email,
+  shop,
+  countedCount,
+  hasCurrentPrice,
 }: {
   itemId: string;
+  /** Today's lowest counted price across the item's shops. */
   price: number;
   lowest: number;
+  /** The shop with that price, set when the item has 2 or more shops. */
+  shop?: string;
+  /** How many shops have a current price (multi-shop items only). */
+  countedCount: number;
+  /** False when no shop is in stock with a recent check: there's no price to compare with. */
+  hasCurrentPrice: boolean;
   alert: AlertValue | null;
   /** Where alert emails go; the profile page decides whether they're sent. */
   email: string;
@@ -43,10 +53,14 @@ export function AlertForm({
 
   const targetValue = Number(target.replace(",", "."));
   const below = price - targetValue;
-  const targetHint =
-    Number.isFinite(targetValue) && targetValue > 0
+  const waiting = "No shop has a current price, so the alert waits until one does.";
+  const targetHint = !hasCurrentPrice
+    ? waiting
+    : Number.isFinite(targetValue) && targetValue > 0
       ? below > 0
-        ? `That's ${formatPrice(below)} (${Math.round((below / price) * 100)}%) below today's ${formatPrice(price)}. Lowest seen: ${formatPrice(lowest)}.`
+        ? shop
+          ? `That's ${formatPrice(below)} (${Math.round((below / price) * 100)}%) below today's lowest price: ${formatPrice(price)} at ${shop}.`
+          : `That's ${formatPrice(below)} (${Math.round((below / price) * 100)}%) below today's ${formatPrice(price)}. Lowest seen: ${formatPrice(lowest)}.`
         : `That's at or above today's ${formatPrice(price)}, so it would trigger on the next check.`
       : "Enter a price in euros.";
   const pctPrice = Math.round(price * (1 - pct / 100));
@@ -108,13 +122,24 @@ export function AlertForm({
             </div>
             <input type="hidden" name="threshold" value={pct} />
             <FieldHint>
-              You&apos;ll hear from us at {formatPrice(pctPrice)} or less (−{pct}% from today&apos;s{" "}
-              {formatPrice(price)}).
+              {!hasCurrentPrice
+                ? waiting
+                : shop
+                  ? `You'll hear from us at ${formatPrice(pctPrice)} or less (−${pct}% from today's lowest price, ${formatPrice(price)}).`
+                  : `You'll hear from us at ${formatPrice(pctPrice)} or less (−${pct}% from today's ${formatPrice(price)}).`}
             </FieldHint>
           </div>
         )}
 
         <FieldError>{state?.error}</FieldError>
+
+        {shop && (
+          <p className="text-caption leading-[1.45] text-muted">
+            Watches the lowest current price across {countedCount} {countedCount === 1 ? "shop" : "shops"} with a
+            current price. Out-of-stock shops and shops we couldn&apos;t check don&apos;t count. The alert email says
+            which shop it is.
+          </p>
+        )}
 
         <p className="flex items-start gap-2 text-body">
           <Mail aria-hidden className="mt-[3px] size-4 flex-none text-muted" />
@@ -128,8 +153,9 @@ export function AlertForm({
         <details className="text-caption text-ink-soft">
           <summary className="flex min-h-8 cursor-pointer items-center font-semibold">When does an alert fire?</summary>
           <p className="mt-1 leading-normal text-muted">
-            We check prices every few hours. The alert fires once when the price reaches your target, and again only if
-            it drops further. A shop we couldn&apos;t check doesn&apos;t count, so a stale price never triggers it.
+            We check prices every few hours. The alert fires once when the lowest price reaches your target, and again
+            only if it drops further. Shops that are out of stock or couldn&apos;t be checked don&apos;t count, so a
+            stale price never triggers it.
           </p>
         </details>
 

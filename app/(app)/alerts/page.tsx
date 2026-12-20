@@ -8,8 +8,9 @@ import { PageSkeleton } from "@/components/dipp/page-skeleton";
 import { Pill, PillCount } from "@/components/dipp/pill";
 import { Tag } from "@/components/dipp/tag";
 import { Button } from "@/components/ui/button";
+import { alertSentence } from "@/emails/price-alert";
 import { getNotifications, getUnreadCount, type NotificationFilter } from "@/lib/data";
-import { formatPercent, formatPrice } from "@/lib/money";
+import { formatPercent } from "@/lib/money";
 
 export const metadata: Metadata = { title: "Alerts" };
 
@@ -138,10 +139,7 @@ async function Alerts({ searchParams }: PageProps<"/alerts">) {
                   </span>
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <span className="text-body leading-[1.4]">
-                      <strong className="font-semibold">{n.name}</strong>{" "}
-                      {n.kind === "target"
-                        ? `hit your target and is now ${formatPrice(n.price)}`
-                        : `dropped to ${formatPrice(n.price)}`}
+                      <strong className="font-semibold">{n.name}</strong> {alertSentence(n)}
                     </span>
                     <span className="flex flex-wrap items-center gap-3 text-caption text-muted">
                       <Tag tone="drop" size="sm">

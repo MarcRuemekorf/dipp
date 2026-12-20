@@ -5,6 +5,7 @@ import { refresh } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { evaluateItemAlerts } from "@/lib/checks/check-product";
 import { getCurrentUser, searchItems } from "@/lib/data";
 import { formatPrice, toNumber } from "@/lib/money";
 import { fetchProduct, FetchBlockedError } from "@/lib/pricing/fetch-product";
@@ -13,12 +14,14 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import {
   addItemSchema,
+  addShopSchema,
   alertSchema,
   itemNoteSchema,
   itemSnapshotSchema,
   type ItemSnapshot,
   notificationSettingsSchema,
   profileSchema,
+  shopIdsSchema,
   wishlistSchema,
 } from "@/lib/validation";
 
@@ -144,7 +147,14 @@ export async function setListSharing(wishlistId: string, shared: boolean) {
 // Items
 // ---------------------------------------------------------------------------
 
-type ResolvedProduct = { id: string; name: string; shop: string; price: number };
+type ResolvedProduct = {
+  id: string;
+  name: string;
+  shop: string;
+  price: number;
+  imageUrl: string | null;
+  gtin: string | null;
+};
 
 /**
  * The product behind a link: reused when someone already tracks it and its
@@ -157,13 +167,22 @@ async function resolveProduct(rawUrl: string): Promise<{ product: ResolvedProduc
   // Shared products: if someone already tracks this URL and it's fresh, reuse it.
   const { data: existing } = await admin
     .from("products")
-    .select("id, name, shop, current_price, last_checked_at")
+    .select("id, name, shop, image_url, gtin, current_price, last_checked_at")
     .eq("url", url)
     .maybeSingle();
   const storedPrice = toNumber(existing?.current_price);
   const isFresh = existing?.last_checked_at && Date.now() - Date.parse(existing.last_checked_at) < FRESH_MS;
   if (existing && storedPrice !== null && isFresh) {
-    return { product: { id: existing.id, name: existing.name, shop: existing.shop, price: storedPrice } };
+    return {
+      product: {
+        id: existing.id,
+        name: existing.name,
+        shop: existing.shop,
+        price: storedPrice,
+        imageUrl: existing.image_url,
+        gtin: existing.gtin,
+      },
+    };
   }
 
   let result;
@@ -196,25 +215,33 @@ async function resolveProduct(rawUrl: string): Promise<{ product: ResolvedProduc
 
   const now = new Date().toISOString();
   const shop = shopFromUrl(url);
+  const { name, imageUrl, price, gtin, brand, mpn, inStock } = result.product;
   const { data: product, error } = await admin
     .from("products")
     .upsert(
       {
         url,
         shop,
-        name: result.product.name,
-        image_url: result.product.imageUrl ?? null,
-        current_price: result.product.price,
+        name,
+        image_url: imageUrl ?? null,
+        current_price: price,
         last_checked_at: now,
         consecutive_failures: 0,
+        in_stock: inStock ?? null,
+        // Keep a barcode we already know when the page leaves it out this time.
+        ...(gtin ? { gtin } : {}),
+        ...(brand ? { brand } : {}),
+        ...(mpn ? { mpn } : {}),
       },
       { onConflict: "url" },
     )
-    .select("id")
+    .select("id, gtin")
     .single();
   if (error) throw error;
-  await admin.from("price_points").insert({ product_id: product.id, price: result.product.price, checked_at: now });
-  return { product: { id: product.id, name: result.product.name, shop, price: result.product.price } };
+  if (inStock !== false) {
+    await admin.from("price_points").insert({ product_id: product.id, price, checked_at: now });
+  }
+  return { product: { id: product.id, name, shop, price, imageUrl: imageUrl ?? null, gtin: product.gtin } };
 }
 
 /** Put a resolved product at the end of a list. */
@@ -301,7 +328,7 @@ export async function reorderItems(wishlistId: string, itemIds: string[]) {
 }
 
 const SNAPSHOT_FIELDS =
-  "id, wishlist_id, product_id, added_price, added_at, note, position, alert:alerts(type, threshold, base_price, enabled, email, last_triggered_price)";
+  "id, wishlist_id, product_id, added_price, added_at, note, position, alert:alerts(type, threshold, base_price, enabled, email, last_triggered_price), offers:item_offers(product_id, kind, created_at)";
 
 type MoveResult = { ok: true; snapshots: ItemSnapshot[] } | { ok: false; error: string };
 
@@ -355,7 +382,8 @@ export async function removeItems(itemIds: string[], { stay = false }: { stay?: 
 }
 
 /**
- * Undo a move or remove: put items back exactly as snapshotted, alerts too.
+ * Undo a move or remove: put items back exactly as snapshotted, alerts and
+ * confirmed or hidden shops too.
  * Notifications an item had before removal are gone (they cascade).
  */
 export async function restoreItems(snapshots: ItemSnapshot[]) {
@@ -381,7 +409,179 @@ export async function restoreItems(snapshots: ItemSnapshot[]) {
     const { error: alertError } = await supabase.from("alerts").upsert(alerts, { onConflict: "item_id" });
     if (alertError) throw alertError;
   }
+
+  const offers = rows.flatMap((r) => r.offers.map((offer) => ({ ...offer, item_id: r.id })));
+  if (offers.length > 0) {
+    const { error: offerError } = await supabase
+      .from("item_offers")
+      .upsert(offers, { onConflict: "item_id,product_id" });
+    if (offerError) throw offerError;
+  }
   refresh();
+}
+
+// ---------------------------------------------------------------------------
+// Shops per item
+// ---------------------------------------------------------------------------
+
+export type ShopPreview = { productId: string; name: string; shop: string; price: number; imageUrl: string | null };
+
+export type AddShopState =
+  | { status: "added"; message: string }
+  /** No barcode to match on: on the page ("page") or on the item's shops ("item"). */
+  | { status: "confirm"; preview: ShopPreview; missing: "page" | "item" }
+  | { status: "mismatch"; preview: ShopPreview }
+  | { status: "error"; error: string; errorTitle?: string }
+  | null;
+
+const toPreview = (product: ResolvedProduct): ShopPreview => ({
+  productId: product.id,
+  name: product.name,
+  shop: product.shop,
+  price: product.price,
+  imageUrl: product.imageUrl,
+});
+
+/**
+ * A shop came or went, so the item's lowest price may have moved: evaluate
+ * its alert now, exactly as a check would, instead of at the next check.
+ * The shop change stands if this fails; the next check evaluates it again.
+ */
+async function reevaluateAlert(itemId: string) {
+  try {
+    await evaluateItemAlerts(createAdminClient(), [itemId]);
+  } catch (err) {
+    console.error("Evaluating the alert after a shop change failed", err);
+  }
+}
+
+/**
+ * "Add another shop": read the page, then match it on barcode. A matching
+ * barcode links the shop for everyone; without one the user confirms it.
+ */
+export async function addShop(_prev: AddShopState, formData: FormData): Promise<AddShopState> {
+  await getCurrentUser();
+  const parsed = addShopSchema.safeParse({ itemId: formData.get("itemId"), url: formData.get("url") });
+  if (!parsed.success) return { status: "error", error: firstIssue(parsed.error) };
+  const { itemId, url } = parsed.data;
+
+  const supabase = await createClient();
+  // The set before this link, so a barcode stored just now doesn't count as "already listed".
+  const { data: links, error: linksError } = await supabase
+    .from("item_shops")
+    .select("product_id")
+    .eq("item_id", itemId);
+  if (linksError) throw linksError;
+  if (links.length === 0) return { status: "error", error: "That item doesn't exist." };
+  const listed = new Set(links.map((link) => link.product_id!));
+
+  const resolved = await resolveProduct(url);
+  if ("error" in resolved)
+    return { status: "error", error: resolved.error!.error!, errorTitle: resolved.error!.errorTitle };
+  const product = resolved.product;
+  if (listed.has(product.id)) {
+    return {
+      status: "error",
+      errorTitle: "This shop is already listed",
+      error: `${product.shop} is already one of this item's shops. Paste a link to another shop.`,
+    };
+  }
+
+  const { data: setProducts, error: setError } = await supabase
+    .from("products")
+    .select("gtin")
+    .in("id", [...listed]);
+  if (setError) throw setError;
+  const barcodes = new Set(setProducts.map((p) => p.gtin).filter((gtin): gtin is string => gtin !== null));
+
+  if (product.gtin && barcodes.has(product.gtin)) {
+    // The barcode puts it in the set already, unless this user hid it before.
+    const { error } = await supabase.from("item_offers").delete().eq("item_id", itemId).eq("product_id", product.id);
+    if (error) throw error;
+    await reevaluateAlert(itemId);
+    refresh();
+    return {
+      status: "added",
+      message: `${product.shop} added: its barcode matches. Everyone tracking this product can see it now.`,
+    };
+  }
+  if (product.gtin && barcodes.size > 0) return { status: "mismatch", preview: toPreview(product) };
+  return { status: "confirm", preview: toPreview(product), missing: product.gtin ? "item" : "page" };
+}
+
+/** "Yes, same product": link a shop without a matching barcode, for this user only. */
+export async function confirmShop(itemId: string, productId: string): Promise<ActionState> {
+  await getCurrentUser();
+  const ids = shopIdsSchema.parse({ itemId, productId });
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("item_offers")
+    .upsert(
+      { item_id: ids.itemId, product_id: ids.productId, kind: "confirmed" },
+      { onConflict: "item_id,product_id" },
+    );
+  if (error) return { error: "We couldn't add that shop. Try again." };
+  // Read after linking: until then RLS keeps the product out of reach.
+  const { data: product } = await supabase.from("products").select("shop").eq("id", ids.productId).maybeSingle();
+  await reevaluateAlert(ids.itemId);
+  refresh();
+  return { ok: true, message: `${product?.shop ?? "The shop"} added. Its price now counts for your alert.` };
+}
+
+export type RemovedShop = { itemId: string; productId: string; was: "confirmed" | "listed" };
+
+/**
+ * Take a shop out of this user's item: a confirmed shop is unlinked, a shared
+ * one (or the item's own) is hidden for this user only.
+ */
+export async function removeShop(
+  itemId: string,
+  productId: string,
+): Promise<{ ok: true; removed: RemovedShop } | { ok: false; error: string }> {
+  await getCurrentUser();
+  const ids = shopIdsSchema.parse({ itemId, productId });
+  const supabase = await createClient();
+  const { data: links, error: linksError } = await supabase
+    .from("item_shops")
+    .select("product_id, source")
+    .eq("item_id", ids.itemId);
+  if (linksError) throw linksError;
+  const link = links.find((l) => l.product_id === ids.productId);
+  if (!link) return { ok: false, error: "That shop isn't on this item." };
+  if (links.length < 2) return { ok: false, error: "An item needs at least one shop." };
+
+  const { error } =
+    link.source === "confirmed"
+      ? await supabase.from("item_offers").delete().eq("item_id", ids.itemId).eq("product_id", ids.productId)
+      : await supabase.from("item_offers").insert({ item_id: ids.itemId, product_id: ids.productId, kind: "hidden" });
+  if (error) throw error;
+  await reevaluateAlert(ids.itemId);
+  refresh();
+  return { ok: true, removed: { ...ids, was: link.source === "confirmed" ? "confirmed" : "listed" } };
+}
+
+/** Undo for removeShop. */
+export async function restoreShop(removed: RemovedShop): Promise<ActionState> {
+  await getCurrentUser();
+  const ids = shopIdsSchema.parse(removed);
+  const supabase = await createClient();
+  // RLS would quietly delete nothing on someone else's item; check first, since
+  // the alert evaluation below runs with the service role.
+  const { data: item } = await supabase.from("items").select("id").eq("id", ids.itemId).maybeSingle();
+  if (!item) return { error: "That item doesn't exist." };
+  const { error } =
+    removed.was === "confirmed"
+      ? await supabase.from("item_offers").insert({ item_id: ids.itemId, product_id: ids.productId, kind: "confirmed" })
+      : await supabase
+          .from("item_offers")
+          .delete()
+          .eq("item_id", ids.itemId)
+          .eq("product_id", ids.productId)
+          .eq("kind", "hidden");
+  if (error) throw error;
+  await reevaluateAlert(ids.itemId);
+  refresh();
+  return { ok: true };
 }
 
 // ---------------------------------------------------------------------------
@@ -413,11 +613,15 @@ export async function saveAlert(_prev: ActionState, formData: FormData): Promise
   if (!parsed.success) return { error: firstIssue(parsed.error) };
 
   const supabase = await createClient();
-  const { data: item } = await supabase
-    .from("items")
-    .select("id, product:products!inner(current_price)")
-    .eq("id", parsed.data.itemId)
-    .maybeSingle();
+  const [{ data: item }, { data: best }] = await Promise.all([
+    supabase
+      .from("items")
+      .select("id, product:products!items_product_id_fkey!inner(current_price)")
+      .eq("id", parsed.data.itemId)
+      .maybeSingle(),
+    // Percent alerts count down from today's lowest price across the item's shops.
+    supabase.from("item_best").select("price").eq("item_id", parsed.data.itemId).maybeSingle(),
+  ]);
   if (!item) return { error: "That item doesn't exist." };
 
   const { error } = await supabase.from("alerts").upsert(
@@ -425,7 +629,7 @@ export async function saveAlert(_prev: ActionState, formData: FormData): Promise
       item_id: item.id,
       type: parsed.data.type,
       threshold: parsed.data.threshold,
-      base_price: toNumber(item.product.current_price) ?? 0,
+      base_price: toNumber(best?.price ?? item.product.current_price) ?? 0,
       enabled: parsed.data.enabled,
       // Whether alert emails go out is the profile's "Price alert emails" setting.
       email: true,

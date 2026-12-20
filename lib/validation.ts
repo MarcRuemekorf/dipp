@@ -9,6 +9,13 @@ export const addItemSchema = z.object({
   url: z.url({ protocol: /^https?$/, error: "Paste a link that starts with http(s)://" }).trim(),
 });
 
+export const addShopSchema = z.object({
+  itemId: z.uuid(),
+  url: addItemSchema.shape.url,
+});
+
+export const shopIdsSchema = z.object({ itemId: z.uuid(), productId: z.uuid() });
+
 export const itemNoteSchema = z.object({
   itemId: z.uuid(),
   note: z.string().trim().max(280, "Keep the note under 280 characters"),
@@ -33,6 +40,17 @@ export const itemSnapshotSchema = z.object({
       last_triggered_price: z.coerce.number().nullable(),
     })
     .nullable(),
+  /** Confirmed and hidden shops; they cascade with the item, so undo puts them back. */
+  offers: z
+    .array(
+      z.object({
+        product_id: z.uuid(),
+        kind: z.enum(["confirmed", "hidden"]),
+        created_at: z.string(),
+      }),
+    )
+    .max(100)
+    .default([]),
 });
 
 export type ItemSnapshot = z.infer<typeof itemSnapshotSchema>;
@@ -74,6 +92,15 @@ export const scrapedProductSchema = z.object({
   price: z.number().nonnegative().max(1_000_000),
   currency: z.literal("EUR", { error: "Only EUR prices are supported" }),
   imageUrl: z.url().optional(),
+  /** Normalised by lib/pricing/gtin.ts: 13 or 14 digits. */
+  gtin: z
+    .string()
+    .regex(/^\d{13,14}$/)
+    .optional(),
+  brand: z.string().trim().min(1).max(200).optional(),
+  mpn: z.string().trim().min(1).max(100).optional(),
+  /** Undefined when the page doesn't say; only an explicit "out" stops a price from counting. */
+  inStock: z.boolean().optional(),
 });
 
 export type ScrapedProduct = z.infer<typeof scrapedProductSchema>;

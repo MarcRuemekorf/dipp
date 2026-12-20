@@ -1,6 +1,7 @@
 import { logger, schedules } from "@trigger.dev/sdk";
 import { sendDigestEmail } from "@/lib/email";
 import { toNumber } from "@/lib/money";
+import { multiShopItemIds } from "@/lib/shops";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dailyDigest = schedules.task({
@@ -21,11 +22,17 @@ export const dailyDigest = schedules.task({
       const since = profile.last_digest_at && profile.last_digest_at > dayAgo ? profile.last_digest_at : dayAgo;
       const { data: rows, error: rowsError } = await db
         .from("notifications")
-        .select("kind, price, pct, item:items!inner(product:products!inner(name), wishlist:wishlists!inner(name))")
+        .select(
+          "kind, price, pct, shop:products!notifications_product_id_fkey(shop), item:items!inner(id, product:products!items_product_id_fkey!inner(name), wishlist:wishlists!inner(name))",
+        )
         .eq("user_id", profile.user_id)
         .gt("created_at", since)
         .order("created_at", { ascending: false });
       if (rowsError) throw rowsError;
+      const multiShop = await multiShopItemIds(
+        db,
+        rows.map((row) => row.item.id),
+      );
 
       const delivered = await sendDigestEmail(
         db,
@@ -34,6 +41,7 @@ export const dailyDigest = schedules.task({
           productName: row.item.product.name,
           listName: row.item.wishlist.name,
           kind: row.kind,
+          shop: multiShop.has(row.item.id) ? row.shop?.shop : undefined,
           price: toNumber(row.price)!,
           pct: toNumber(row.pct)!,
         })),
