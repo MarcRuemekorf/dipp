@@ -112,138 +112,83 @@ No secret is in the repo or the image. GitHub signs in to Google Cloud with Work
 
 ### One-time setup
 
-Follow the steps in order: later steps need values from earlier ones. The shell snippets reuse these variables:
+Follow the steps in order: later steps need values from earlier ones. The Google Cloud steps use the console; each links to Google's docs for details. These names are used throughout:
 
-```bash
-PROJECT_ID=dipp-prod           # pick a globally unique ID
-REGION=europe-west4
-GITHUB_REPO=MarcRuemekorf/dipp
-DOMAIN=dipp.marcruemekorf.nl
-```
+| What                        | Value                                                     |
+| --------------------------- | --------------------------------------------------------- |
+| Region                      | `europe-west4`                                            |
+| Artifact Registry repo      | `dipp`                                                    |
+| Cloud Run service           | `dipp` (the workflow creates it on the first deploy)      |
+| Deploy service account      | `dipp-deploy`, used by GitHub Actions                     |
+| Runtime service account     | `dipp-run`, which the app runs as                         |
+| Workload identity pool / ID | `github` / provider `dipp`                                |
+| GitHub repository ID        | `1479392558` (`gh api repos/MarcRuemekorf/dipp --jq .id`) |
 
 #### 1. Google Cloud
 
-Create the project and link a billing account. Cloud Run's free tier (2M requests, 180k vCPU-seconds and 360k GiB-seconds a month) still needs one.
+1. **[Create a project](https://docs.cloud.google.com/resource-manager/docs/creating-managing-projects#creating_a_project).** Go to Manage resources → Create project. Pick a name, select the billing account, and click Create. Note the **project ID** and **project number** from the dashboard.
+2. **[Link billing](https://docs.cloud.google.com/billing/docs/how-to/modify-project#enable_billing_for_a_project)** if you didn't pick an account in step 1. Go to Billing → My projects, then the project's ⋮ menu → Change billing. Cloud Run's free tier (2M requests, 180k vCPU-seconds and 360k GiB-seconds a month) still needs a billing account.
+3. **[Create a budget](https://docs.cloud.google.com/billing/docs/how-to/budgets)** (for example €5 a month). Go to Billing → Budgets & alerts → Create budget:
+   - scope: this project
+   - amount: "Specified amount"
+   - keep the default thresholds of 50%, 90% and 100%, and "Email alerts to billing admins and users"
 
-```bash
-gcloud projects create "$PROJECT_ID"
-gcloud config set project "$PROJECT_ID"
-gcloud billing accounts list
-BILLING_ACCOUNT=XXXXXX-XXXXXX-XXXXXX   # from the list above
-gcloud billing projects link "$PROJECT_ID" --billing-account="$BILLING_ACCOUNT"
-```
+   A budget only sends email; it never stops anything.
 
-Set a **budget alert**. It emails the billing admins and does not stop anything. The amount must be in the billing account's currency. In the console this is Billing → Budgets & alerts. From the CLI:
+4. **[Enable the APIs](https://docs.cloud.google.com/service-usage/docs/enable-disable#enabling).** In APIs & Services → Library, enable each of:
+   - Cloud Run Admin API
+   - Artifact Registry API
+   - Secret Manager API
+   - IAM Service Account Credentials API
+5. **[Create the Artifact Registry repository](https://docs.cloud.google.com/artifact-registry/docs/repositories/create-repos#create-console).** Go to Artifact Registry → Repositories → Create repository:
+   - name `dipp`, format Docker, mode Standard
+   - location type Region, `europe-west4`
 
-```bash
-gcloud services enable billingbudgets.googleapis.com
-gcloud billing budgets create --billing-account="$BILLING_ACCOUNT" \
-  --display-name="Dipp" --budget-amount=5EUR \
-  --filter-projects="projects/$PROJECT_ID" \
-  --threshold-rule=percent=0.5 --threshold-rule=percent=0.9 --threshold-rule=percent=1.0
-```
+   Format and location can't be changed later.
 
-Enable the APIs, then create the Artifact Registry repository the images go to:
+6. **[Add cleanup policies](https://docs.cloud.google.com/artifact-registry/docs/repositories/cleanup-policy).** Every deploy adds an image of about 80 MB, and 0.5 GB of storage is free. On the repository, go to Edit repository → Cleanup policies and add two:
+   - _Keep most recent versions_, keep count 5
+   - a _Conditional delete_ policy for versions older than 7 days
 
-```bash
-gcloud services enable run.googleapis.com artifactregistry.googleapis.com \
-  secretmanager.googleapis.com iamcredentials.googleapis.com
+   A keep policy only protects images; the delete policy is what removes them. Choose **Delete artifacts** rather than Dry run. Policies run about once a day.
 
-gcloud artifacts repositories create dipp --repository-format=docker --location="$REGION"
-```
+7. **[Create two service accounts](https://docs.cloud.google.com/iam/docs/service-accounts-create#creating)** under IAM & Admin → Service accounts: `dipp-deploy` and `dipp-run`. Skip the optional role steps; the roles follow below.
+8. **Grant the roles:**
 
-Every deploy adds an image of about 80 MB, and the free storage is 0.5 GB. A cleanup policy keeps the five newest images:
+   | Who           | Role                           | Where to grant it                                                                                                                                                                                                                   |
+   | ------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+   | `dipp-deploy` | Cloud Run Admin                | [IAM → Grant access](https://docs.cloud.google.com/iam/docs/grant-role-console#grant_an_iam_role) (project). Admin rather than Developer: making the service public needs `run.services.setIamPolicy`.                              |
+   | `dipp-deploy` | Artifact Registry Writer       | [Repository `dipp` → Permissions → Add principal](https://docs.cloud.google.com/artifact-registry/docs/access-control#grant-repo)                                                                                                   |
+   | `dipp-deploy` | Service Account User           | [Service account `dipp-run` → Permissions → Grant access](https://docs.cloud.google.com/iam/docs/manage-access-service-accounts#grant-single-role), so the deploy can run the service as `dipp-run`                                 |
+   | `dipp-run`    | Secret Manager Secret Accessor | [IAM → Grant access](https://docs.cloud.google.com/iam/docs/grant-role-console#grant_an_iam_role) (project), or per secret from its info panel ([docs](https://docs.cloud.google.com/secret-manager/docs/manage-access-to-secrets)) |
 
-```bash
-cat > /tmp/dipp-cleanup.json <<'EOF'
-[
-  { "name": "keep-recent", "action": { "type": "Keep" }, "mostRecentVersions": { "keepCount": 5 } },
-  { "name": "delete-old", "action": { "type": "Delete" }, "condition": { "olderThan": "7d" } }
-]
-EOF
-gcloud artifacts repositories set-cleanup-policies dipp --location="$REGION" \
-  --policy=/tmp/dipp-cleanup.json --no-dry-run
-```
+9. **[Set up Workload Identity Federation](https://docs.cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines#create_the_workload_identity_pool_and_provider)** so GitHub can act as `dipp-deploy` without a key file. Go to IAM & Admin → Workload Identity Federation → Create pool:
+   - **pool:** name `github`
+   - **provider:** OpenID Connect (OIDC), provider ID `dipp`, issuer URL `https://token.actions.githubusercontent.com/`, default audience
+   - **attribute mapping:** `google.subject` = `assertion.sub`, and `attribute.repository_id` = `assertion.repository_id`
+   - **attribute condition:** `assertion.repository_id == '1479392558' && assertion.ref == 'refs/heads/main'`
 
-Create two **service accounts**:
+   The condition admits only this repository's `main` branch. Google recommends the numeric ID over the repository name, because a deleted repository's name can be claimed by someone else.
 
-- `dipp-deploy`: what GitHub Actions acts as. It deploys to Cloud Run, pushes images, and lets the service run as `dipp-run`.
-- `dipp-run`: what the app runs as. It may only read secrets.
+10. **[Let the pool impersonate `dipp-deploy`](https://docs.cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines#access).** On the pool, click Grant access → "Grant access using service account impersonation". Choose `dipp-deploy`, and under "Only identities matching the filter" set `repository_id` = `1479392558`. The provider's resource name, shown on the provider page, is the `GCP_WORKLOAD_IDENTITY_PROVIDER` variable: `projects/<project-number>/locations/global/workloadIdentityPools/github/providers/dipp`.
+11. **[Create the secrets](https://docs.cloud.google.com/secret-manager/docs/creating-and-accessing-secrets#create-a-secret)** once you have the values from Supabase and Resend (steps 3 and 4). In Security → Secret Manager → Create secret, add:
+    - `SUPABASE_SECRET_KEY`
+    - `RESEND_API_KEY`
+    - `EMAIL_FROM`
+    - optionally `BROWSERLESS_TOKEN`, together with the GitHub variable `BROWSERLESS_ENABLED=true`
 
-```bash
-gcloud iam service-accounts create dipp-deploy --display-name="Dipp deploy (GitHub Actions)"
-gcloud iam service-accounts create dipp-run --display-name="Dipp runtime (Cloud Run)"
-DEPLOY_SA="dipp-deploy@$PROJECT_ID.iam.gserviceaccount.com"
-RUN_SA="dipp-run@$PROJECT_ID.iam.gserviceaccount.com"
-
-# run.admin rather than run.developer: --allow-unauthenticated sets the service's IAM policy.
-gcloud projects add-iam-policy-binding "$PROJECT_ID" \
-  --member="serviceAccount:$DEPLOY_SA" --role=roles/run.admin
-gcloud artifacts repositories add-iam-policy-binding dipp --location="$REGION" \
-  --member="serviceAccount:$DEPLOY_SA" --role=roles/artifactregistry.writer
-gcloud iam service-accounts add-iam-policy-binding "$RUN_SA" \
-  --member="serviceAccount:$DEPLOY_SA" --role=roles/iam.serviceAccountUser
-
-gcloud projects add-iam-policy-binding "$PROJECT_ID" \
-  --member="serviceAccount:$RUN_SA" --role=roles/secretmanager.secretAccessor
-```
-
-Set up **Workload Identity Federation**. GitHub's OIDC token is exchanged for a short-lived token of `dipp-deploy`. The provider only accepts tokens from this repository's `main` branch:
-
-```bash
-PROJECT_NUMBER=$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')
-
-gcloud iam workload-identity-pools create github --location=global --display-name="GitHub"
-gcloud iam workload-identity-pools providers create-oidc dipp \
-  --location=global --workload-identity-pool=github --display-name="Dipp repository" \
-  --issuer-uri=https://token.actions.githubusercontent.com \
-  --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.ref=assertion.ref" \
-  --attribute-condition="assertion.repository == '$GITHUB_REPO' && assertion.ref == 'refs/heads/main'"
-
-gcloud iam service-accounts add-iam-policy-binding "$DEPLOY_SA" \
-  --role=roles/iam.workloadIdentityUser \
-  --member="principalSet://iam.googleapis.com/projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/github/attribute.repository/$GITHUB_REPO"
-
-# The value for the GCP_WORKLOAD_IDENTITY_PROVIDER variable:
-echo "projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/github/providers/dipp"
-```
-
-Add the **Secret Manager** entries once you have the values from Supabase and Resend (steps 3 and 4). `read -rs` keeps the value out of your shell history, and `printf` adds no trailing newline:
-
-```bash
-for name in SUPABASE_SECRET_KEY RESEND_API_KEY EMAIL_FROM; do
-  read -rsp "$name: " value && echo
-  printf '%s' "$value" | gcloud secrets create "$name" --data-file=-
-done
-# Optional, with the GitHub variable BROWSERLESS_ENABLED=true:
-read -rsp "BROWSERLESS_TOKEN: " value && echo
-printf '%s' "$value" | gcloud secrets create BROWSERLESS_TOKEN --data-file=-
-```
-
-To change a value later, run `gcloud secrets versions add <name> --data-file=-` and redeploy. The service reads `:latest` when an instance starts.
+    The names must match exactly. To change a value, use the secret's ⋮ menu → [Add new version](https://docs.cloud.google.com/secret-manager/docs/add-secret-version), then redeploy. The service reads `:latest` when an instance starts ([docs](https://docs.cloud.google.com/run/docs/configuring/services/secrets)).
 
 #### 2. The domain
 
-Cloud Run domain mappings are available in europe-west4 (in Preview). They need the service to exist, so do this **after the first deploy**.
+[Cloud Run domain mappings](https://docs.cloud.google.com/run/docs/mapping-custom-domains#run) are available in europe-west4. Google labels them Preview and not recommended for production, and recommends a load balancer instead, which costs money. For this app the mapping is enough. The service must exist, so do this **after the first deploy** (step 7).
 
-Verify that you own the base domain. This opens Search Console, which asks for a TXT record. Add it in Cloudflare.
+1. Go to Cloud Run → Domain mappings → Add mapping. Select the service `dipp` and choose "Verify a new domain".
+2. Enter `marcruemekorf.nl` as the base domain. Search Console opens and asks for a TXT record: add it in Cloudflare, verify, then click "Continue verification and close".
+3. Map `dipp.marcruemekorf.nl`. The console shows the DNS records to add; you can find them later under the mapping's ⋮ menu → DNS records. Add them in Cloudflare with the proxy status set to **DNS only** (grey cloud).
+4. Google issues the certificate, which usually takes about 15 minutes and at most 24 hours. Because the record is DNS-only, Cloudflare's "Always Use HTTPS" doesn't apply; Google's certificate handles HTTPS.
 
-```bash
-gcloud domains verify marcruemekorf.nl
-gcloud domains list-user-verified
-```
-
-Map the domain and print the DNS record it needs:
-
-```bash
-gcloud beta run domain-mappings create --service=dipp --domain="$DOMAIN" --region="$REGION"
-gcloud beta run domain-mappings describe --domain="$DOMAIN" --region="$REGION" \
-  --format='value(status.resourceRecords)'
-```
-
-In Cloudflare, add `CNAME dipp → ghs.googlehosted.com` with the proxy status set to **DNS only** (grey cloud). Google issues the certificate, which can take up to an hour. Because the record is DNS-only, Cloudflare's "Always Use HTTPS" doesn't apply here. Google's certificate handles HTTPS.
-
-**Fallback** if domain mappings are ever unavailable: put Firebase Hosting in front. Add the project in Firebase, then use a `firebase.json` with `"rewrites": [{ "source": "**", "run": { "serviceId": "dipp", "region": "europe-west4" } }]`, deploy it with `firebase deploy --only hosting`, and connect the custom domain in Firebase Hosting with the records it shows (DNS only in Cloudflare too).
+**Fallback** if domain mappings are ever unavailable: put [Firebase Hosting](https://firebase.google.com/docs/hosting/cloud-run) in front. Add the project in Firebase, use a `firebase.json` with `"rewrites": [{ "source": "**", "run": { "serviceId": "dipp", "region": "europe-west4" } }]`, deploy it with `firebase deploy --only hosting`, and connect the custom domain in Firebase Hosting with the records it shows (DNS only in Cloudflare too).
 
 #### 3. Supabase
 
@@ -297,10 +242,10 @@ gh variable set NEXT_PUBLIC_SUPABASE_URL --body "https://<project-ref>.supabase.
 gh variable set NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY --body "sb_publishable_…"
 gh variable set SUPABASE_PROJECT_REF --body "<project-ref>"
 gh variable set TRIGGER_PROJECT_REF --body "proj_…"
-gh variable set GCP_PROJECT_ID --body "$PROJECT_ID"
-gh variable set GCP_WORKLOAD_IDENTITY_PROVIDER --body "projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/github/providers/dipp"
-gh variable set GCP_SERVICE_ACCOUNT --body "$DEPLOY_SA"
-gh variable set GCP_RUNTIME_SERVICE_ACCOUNT --body "$RUN_SA"
+gh variable set GCP_PROJECT_ID --body "<project-id>"
+gh variable set GCP_WORKLOAD_IDENTITY_PROVIDER --body "projects/<project-number>/locations/global/workloadIdentityPools/github/providers/dipp"
+gh variable set GCP_SERVICE_ACCOUNT --body "dipp-deploy@<project-id>.iam.gserviceaccount.com"
+gh variable set GCP_RUNTIME_SERVICE_ACCOUNT --body "dipp-run@<project-id>.iam.gserviceaccount.com"
 # gh variable set BROWSERLESS_ENABLED --body true
 
 gh secret set SUPABASE_ACCESS_TOKEN    # prompts for the value
