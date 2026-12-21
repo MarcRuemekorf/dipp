@@ -154,7 +154,7 @@ Follow the steps in order: later steps need values from earlier ones. The Google
    A keep policy only protects images; the delete policy is what removes them. Choose **Delete artifacts** rather than Dry run. Policies run about once a day.
 
 7. **[Create two service accounts](https://docs.cloud.google.com/iam/docs/service-accounts-create#creating)** under IAM & Admin → Service accounts: `dipp-deploy` and `dipp-run`. Skip the optional role steps; the roles follow below.
-8. **Grant the roles:**
+8. **Grant the roles.** The principal is always the service account's email, `dipp-deploy@<project-id>.iam.gserviceaccount.com` or `dipp-run@<project-id>.iam.gserviceaccount.com`. Copy it from the Email column under IAM & Admin → Service accounts.
 
    | Who           | Role                           | Where to grant it                                                                                                                                                                                                                   |
    | ------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
