@@ -129,7 +129,7 @@ Follow the steps in order: later steps need values from earlier ones. The Google
 1. **[Create a project](https://docs.cloud.google.com/resource-manager/docs/creating-managing-projects#creating_a_project).** Go to Manage resources → Create project. Pick a name, select the billing account, and click Create. Note the **project ID** and **project number** from the dashboard.
 2. **[Link billing](https://docs.cloud.google.com/billing/docs/how-to/modify-project#enable_billing_for_a_project)** if you didn't pick an account in step 1. Go to Billing → My projects, then the project's ⋮ menu → Change billing. Cloud Run's free tier (2M requests, 180k vCPU-seconds and 360k GiB-seconds a month) still needs a billing account.
 3. **[Create a budget](https://docs.cloud.google.com/billing/docs/how-to/budgets)** (for example €5 a month). Go to Billing → Budgets & alerts → Create budget:
-   - scope: this project, with Services left on "All services". Images, secrets and egress are billed outside Cloud Run.
+   - scope: this project, and under Services choose **Select all** (at the top of the list). Images, secrets and egress are billed outside Cloud Run.
    - amount: "Specified amount"
    - keep the default thresholds of 50%, 90% and 100%, and "Email alerts to billing admins and users"
 
