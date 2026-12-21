@@ -1,0 +1,15 @@
+.env*
+node_modules
+.next
+.git
+.github
+.orca
+.claude
+.trigger
+e2e
+test-results
+playwright-report
+supabase/.temp
+supabase/.branches
+Dockerfile
+.dockerignore
