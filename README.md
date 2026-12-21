@@ -167,6 +167,13 @@ Follow the steps in order: later steps need values from earlier ones. The Google
      3. New principals: `dipp-deploy@<project-id>.iam.gserviceaccount.com`
      4. Role: Service Account User → Save
 
+   After steps 7 and 8:
+
+   | Account       | Roles                                                           |
+   | ------------- | --------------------------------------------------------------- |
+   | `dipp-deploy` | Cloud Run Admin, Artifact Registry Writer, Service Account User |
+   | `dipp-run`    | Secret Manager Secret Accessor                                  |
+
 9. **[Set up Workload Identity Federation](https://docs.cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines#create_the_workload_identity_pool_and_provider)** so GitHub can act as `dipp-deploy` without a key file. Go to IAM & Admin → Workload Identity Federation → Create pool:
    - **pool:** name `github`
    - **provider:** OpenID Connect (OIDC), provider ID `dipp`, issuer URL `https://token.actions.githubusercontent.com/`, default audience
