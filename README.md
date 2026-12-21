@@ -161,7 +161,11 @@ Follow the steps in order: later steps need values from earlier ones. The Google
 
 8. **Give `dipp-deploy` two more roles,** now that both accounts exist. In both cases the principal is `dipp-deploy@<project-id>.iam.gserviceaccount.com`, from the Email column under Service accounts.
    - **Artifact Registry Writer** on the repository: Artifact Registry → `dipp` → Permissions → [Add principal](https://docs.cloud.google.com/artifact-registry/docs/access-control#grant-repo). This lets it push images.
-   - **Service Account User** on `dipp-run`: Service accounts → `dipp-run` → Permissions → [Grant access](https://docs.cloud.google.com/iam/docs/manage-access-service-accounts#grant-single-role). This lets it deploy a service that runs as `dipp-run`. The role goes **on** `dipp-run`, **to** `dipp-deploy`.
+   - **Service Account User** on `dipp-run`. When `dipp-deploy` deploys, it tells Cloud Run to run the app as `dipp-run`, and Google only allows that when `dipp-deploy` may use that account. A service account has its own permissions, so you grant this on `dipp-run` ([docs](https://docs.cloud.google.com/iam/docs/manage-access-service-accounts#grant-single-role)):
+     1. IAM & Admin → Service accounts → click `dipp-run`
+     2. Permissions tab → Grant access
+     3. New principals: `dipp-deploy@<project-id>.iam.gserviceaccount.com`
+     4. Role: Service Account User → Save
 
 9. **[Set up Workload Identity Federation](https://docs.cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines#create_the_workload_identity_pool_and_provider)** so GitHub can act as `dipp-deploy` without a key file. Go to IAM & Admin → Workload Identity Federation → Create pool:
    - **pool:** name `github`
