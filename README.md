@@ -90,23 +90,23 @@ You don't set these up front. Each setup step below tells you which values it gi
 
 | Name                                   | Value (where to get it)                                                                                                             | Set in                                                                                                                                                  |
 | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_SITE_URL`                 | `https://dipp.marcruemekorf.nl`                                                                                                     | GitHub variable ([GitHub](#6-github)), Trigger.dev ([Trigger.dev](#5-triggerdev))                                                                       |
-| `NEXT_PUBLIC_SUPABASE_URL`             | Supabase → the project's **Connect** dialog → Project URL (`https://<project-ref>.supabase.co`)                                     | GitHub variable ([GitHub](#6-github)), Trigger.dev ([Trigger.dev](#5-triggerdev))                                                                       |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase → Settings → API Keys, publishable key (`sb_publishable_…`)                                                                | GitHub variable ([GitHub](#6-github))                                                                                                                   |
-| `SUPABASE_SECRET_KEY`                  | Supabase → Settings → API Keys, secret key (`sb_secret_…`)                                                                          | Secret Manager ([Google Cloud](#1-google-cloud), step 11), Trigger.dev ([Trigger.dev](#5-triggerdev))                                                   |
-| `RESEND_API_KEY`                       | Resend → API Keys ([Resend](#4-resend))                                                                                             | Secret Manager ([Google Cloud](#1-google-cloud), step 11), Trigger.dev ([Trigger.dev](#5-triggerdev)), Supabase SMTP password ([Supabase](#3-supabase)) |
-| `EMAIL_FROM`                           | `Dipp <alerts@dipp.marcruemekorf.nl>`                                                                                               | Secret Manager ([Google Cloud](#1-google-cloud), step 11), Trigger.dev ([Trigger.dev](#5-triggerdev))                                                   |
-| `BROWSERLESS_TOKEN`                    | your browserless.io account (optional)                                                                                              | Secret Manager ([Google Cloud](#1-google-cloud), step 11), Trigger.dev ([Trigger.dev](#5-triggerdev))                                                   |
-| `BROWSERLESS_ENABLED`                  | `true` when `BROWSERLESS_TOKEN` exists; otherwise leave it unset                                                                    | GitHub variable ([GitHub](#6-github))                                                                                                                   |
-| `GCP_PROJECT_ID`                       | the project ID on the Google Cloud dashboard ([Google Cloud](#1-google-cloud), step 1)                                              | GitHub variable ([GitHub](#6-github))                                                                                                                   |
-| `GCP_WORKLOAD_IDENTITY_PROVIDER`       | `projects/<project-number>/locations/global/workloadIdentityPools/github/providers/dipp` ([Google Cloud](#1-google-cloud), step 10) | GitHub variable ([GitHub](#6-github))                                                                                                                   |
-| `GCP_SERVICE_ACCOUNT`                  | `dipp-deploy@<project-id>.iam.gserviceaccount.com` ([Google Cloud](#1-google-cloud), step 7)                                        | GitHub variable ([GitHub](#6-github))                                                                                                                   |
-| `GCP_RUNTIME_SERVICE_ACCOUNT`          | `dipp-run@<project-id>.iam.gserviceaccount.com` ([Google Cloud](#1-google-cloud), step 7)                                           | GitHub variable ([GitHub](#6-github))                                                                                                                   |
-| `SUPABASE_PROJECT_REF`                 | Supabase → Settings → General, project ID                                                                                           | GitHub variable ([GitHub](#6-github))                                                                                                                   |
-| `SUPABASE_ACCESS_TOKEN`                | Supabase → Account → Access Tokens                                                                                                  | GitHub secret ([GitHub](#6-github))                                                                                                                     |
-| `SUPABASE_DB_PASSWORD`                 | the database password you chose when creating the Supabase project                                                                  | GitHub secret ([GitHub](#6-github))                                                                                                                     |
-| `TRIGGER_PROJECT_REF`                  | Trigger.dev → Project settings (`proj_…`)                                                                                           | GitHub variable ([GitHub](#6-github))                                                                                                                   |
-| `TRIGGER_ACCESS_TOKEN`                 | Trigger.dev → Production environment → API keys → New API key, **Deploy only** access                                               | GitHub secret ([GitHub](#6-github))                                                                                                                     |
+| `NEXT_PUBLIC_SITE_URL`                 | `https://dipp.marcruemekorf.nl`                                                                                                     | GitHub variable ([GitHub](#5-github)), Trigger.dev ([Trigger.dev](#4-triggerdev))                                                                       |
+| `NEXT_PUBLIC_SUPABASE_URL`             | Supabase → the project's **Connect** dialog → Project URL (`https://<project-ref>.supabase.co`)                                     | GitHub variable ([GitHub](#5-github)), Trigger.dev ([Trigger.dev](#4-triggerdev))                                                                       |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase → Settings → API Keys, publishable key (`sb_publishable_…`)                                                                | GitHub variable ([GitHub](#5-github))                                                                                                                   |
+| `SUPABASE_SECRET_KEY`                  | Supabase → Settings → API Keys, secret key (`sb_secret_…`)                                                                          | Secret Manager ([Google Cloud](#3-google-cloud), step 11), Trigger.dev ([Trigger.dev](#4-triggerdev))                                                   |
+| `RESEND_API_KEY`                       | Resend → API Keys ([Resend](#1-resend))                                                                                             | Secret Manager ([Google Cloud](#3-google-cloud), step 11), Trigger.dev ([Trigger.dev](#4-triggerdev)), Supabase SMTP password ([Supabase](#2-supabase)) |
+| `EMAIL_FROM`                           | `Dipp <alerts@dipp.marcruemekorf.nl>`                                                                                               | Secret Manager ([Google Cloud](#3-google-cloud), step 11), Trigger.dev ([Trigger.dev](#4-triggerdev))                                                   |
+| `BROWSERLESS_TOKEN`                    | your browserless.io account (optional)                                                                                              | Secret Manager ([Google Cloud](#3-google-cloud), step 11), Trigger.dev ([Trigger.dev](#4-triggerdev))                                                   |
+| `BROWSERLESS_ENABLED`                  | `true` when `BROWSERLESS_TOKEN` exists; otherwise leave it unset                                                                    | GitHub variable ([GitHub](#5-github))                                                                                                                   |
+| `GCP_PROJECT_ID`                       | the project ID on the Google Cloud dashboard ([Google Cloud](#3-google-cloud), step 1)                                              | GitHub variable ([GitHub](#5-github))                                                                                                                   |
+| `GCP_WORKLOAD_IDENTITY_PROVIDER`       | `projects/<project-number>/locations/global/workloadIdentityPools/github/providers/dipp` ([Google Cloud](#3-google-cloud), step 10) | GitHub variable ([GitHub](#5-github))                                                                                                                   |
+| `GCP_SERVICE_ACCOUNT`                  | `dipp-deploy@<project-id>.iam.gserviceaccount.com` ([Google Cloud](#3-google-cloud), step 7)                                        | GitHub variable ([GitHub](#5-github))                                                                                                                   |
+| `GCP_RUNTIME_SERVICE_ACCOUNT`          | `dipp-run@<project-id>.iam.gserviceaccount.com` ([Google Cloud](#3-google-cloud), step 7)                                           | GitHub variable ([GitHub](#5-github))                                                                                                                   |
+| `SUPABASE_PROJECT_REF`                 | Supabase → Settings → General, project ID                                                                                           | GitHub variable ([GitHub](#5-github))                                                                                                                   |
+| `SUPABASE_ACCESS_TOKEN`                | Supabase → Account → Access Tokens                                                                                                  | GitHub secret ([GitHub](#5-github))                                                                                                                     |
+| `SUPABASE_DB_PASSWORD`                 | the database password you chose when creating the Supabase project                                                                  | GitHub secret ([GitHub](#5-github))                                                                                                                     |
+| `TRIGGER_PROJECT_REF`                  | Trigger.dev → Project settings (`proj_…`)                                                                                           | GitHub variable ([GitHub](#5-github))                                                                                                                   |
+| `TRIGGER_ACCESS_TOKEN`                 | Trigger.dev → Production environment → API keys → New API key, **Deploy only** access                                               | GitHub secret ([GitHub](#5-github))                                                                                                                     |
 
 The Trigger.dev tasks run outside Cloud Run, so they need their own copy of the runtime values.
 
@@ -126,7 +126,37 @@ Follow the steps in order: later steps need values from earlier ones. The Google
 | Workload identity pool / ID | `github` / provider `dipp`                                |
 | GitHub repository ID        | `1479392558` (`gh api repos/MarcRuemekorf/dipp --jq .id`) |
 
-#### 1. Google Cloud
+#### 1. Resend
+
+1. Add the domain `dipp.marcruemekorf.nl` (region `eu-west-1`).
+2. Add the records Resend shows (DKIM, SPF and the `send` MX) in Cloudflare, all **DNS only**, then verify.
+3. Create an API key with sending access, limited to that domain. It's `RESEND_API_KEY` in Secret Manager and Trigger.dev, and the SMTP password in Supabase. Two separate keys are fine too.
+
+#### 2. Supabase
+
+1. Create a project. Frankfurt (`eu-central-1`) is the closest region to Eemshaven. Note the database password: it becomes `SUPABASE_DB_PASSWORD`.
+2. Link the repo and check what the first deploy will push:
+
+   ```bash
+   pnpm exec supabase login
+   pnpm exec supabase link --project-ref <project-ref>
+   pnpm exec supabase db push --remote --dry-run   # without --remote it targets the local stack
+   ```
+
+3. **Auth → URL Configuration:** set the site URL to `https://dipp.marcruemekorf.nl` and add `https://dipp.marcruemekorf.nl/auth/callback` as a redirect URL.
+4. **Auth → SMTP Settings:** enable custom SMTP, so magic links aren't capped at the built-in mailer's ~2/hour:
+   - host `smtp.resend.com`, port `465`
+   - user `resend`, password: the Resend API key (section 1)
+   - sender `alerts@dipp.marcruemekorf.nl`, name `Dipp`
+
+   Then raise the email limit under Auth → Rate Limits.
+
+5. Copy the Project URL from the project's **Connect** dialog (it becomes `NEXT_PUBLIC_SUPABASE_URL`), and the keys from **Settings → API Keys**:
+   - the publishable key becomes `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+   - the secret key becomes `SUPABASE_SECRET_KEY`, in Secret Manager and Trigger.dev
+6. Create an access token under **Account → Access Tokens**. It becomes `SUPABASE_ACCESS_TOKEN`.
+
+#### 3. Google Cloud
 
 1. **[Create a project](https://docs.cloud.google.com/resource-manager/docs/creating-managing-projects#creating_a_project).** Go to Manage resources → Create project. Pick a name, select the billing account, and click Create. Note the **project ID** and **project number** from the dashboard.
 2. **[Link billing](https://docs.cloud.google.com/billing/docs/how-to/modify-project#enable_billing_for_a_project)** if you didn't pick an account in step 1. Go to Billing → My projects, then the project's ⋮ menu → Change billing. Cloud Run's free tier (2M requests, 180k vCPU-seconds and 360k GiB-seconds a month) still needs a billing account.
@@ -180,7 +210,7 @@ Follow the steps in order: later steps need values from earlier ones. The Google
    The condition admits only this repository's `main` branch. Google recommends the numeric ID over the repository name, because a deleted repository's name can be claimed by someone else.
 
 10. **[Let the pool impersonate `dipp-deploy`](https://docs.cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines#access).** On the pool, click Grant access → "Grant access using service account impersonation". Choose `dipp-deploy`, and under "Only identities matching the filter" set `repository_id` = `1479392558`. The provider's resource name, shown on the provider page, is the `GCP_WORKLOAD_IDENTITY_PROVIDER` variable: `projects/<project-number>/locations/global/workloadIdentityPools/github/providers/dipp`.
-11. **[Create the secrets](https://docs.cloud.google.com/secret-manager/docs/creating-and-accessing-secrets#create-a-secret)** once you have the values from Supabase and Resend (steps 3 and 4). In Security → Secret Manager → Create secret, add:
+11. **[Create the secrets](https://docs.cloud.google.com/secret-manager/docs/creating-and-accessing-secrets#create-a-secret)** with the values from Resend and Supabase (sections 1 and 2). In Security → Secret Manager → Create secret, add:
     - `SUPABASE_SECRET_KEY`
     - `RESEND_API_KEY`
     - `EMAIL_FROM`
@@ -188,48 +218,7 @@ Follow the steps in order: later steps need values from earlier ones. The Google
 
     The names must match exactly. To change a value, use the secret's ⋮ menu → [Add new version](https://docs.cloud.google.com/secret-manager/docs/add-secret-version), then redeploy. The service reads `:latest` when an instance starts ([docs](https://docs.cloud.google.com/run/docs/configuring/services/secrets)).
 
-#### 2. The domain
-
-[Cloud Run domain mappings](https://docs.cloud.google.com/run/docs/mapping-custom-domains#run) are available in europe-west4. Google labels them Preview and not recommended for production, and recommends a load balancer instead, which costs money. For this app the mapping is enough. The service must exist, so do this **after the first deploy** (step 7).
-
-1. Go to Cloud Run → Domain mappings → Add mapping. Select the service `dipp` and choose "Verify a new domain".
-2. Enter `marcruemekorf.nl` as the base domain. Search Console opens and asks for a TXT record: add it in Cloudflare, verify, then click "Continue verification and close".
-3. Map `dipp.marcruemekorf.nl`. The console shows the DNS records to add; you can find them later under the mapping's ⋮ menu → DNS records. Add them in Cloudflare with the proxy status set to **DNS only** (grey cloud).
-4. Google issues the certificate, which usually takes about 15 minutes and at most 24 hours. Because the record is DNS-only, Cloudflare's "Always Use HTTPS" doesn't apply; Google's certificate handles HTTPS.
-
-**Fallback** if domain mappings are ever unavailable: put [Firebase Hosting](https://firebase.google.com/docs/hosting/cloud-run) in front. Add the project in Firebase, use a `firebase.json` with `"rewrites": [{ "source": "**", "run": { "serviceId": "dipp", "region": "europe-west4" } }]`, deploy it with `firebase deploy --only hosting`, and connect the custom domain in Firebase Hosting with the records it shows (DNS only in Cloudflare too).
-
-#### 3. Supabase
-
-1. Create a project. Frankfurt (`eu-central-1`) is the closest region to Eemshaven. Note the database password: it becomes `SUPABASE_DB_PASSWORD`.
-2. Link the repo and check what the first deploy will push:
-
-   ```bash
-   pnpm exec supabase login
-   pnpm exec supabase link --project-ref <project-ref>
-   pnpm exec supabase db push --remote --dry-run   # without --remote it targets the local stack
-   ```
-
-3. **Auth → URL Configuration:** set the site URL to `https://dipp.marcruemekorf.nl` and add `https://dipp.marcruemekorf.nl/auth/callback` as a redirect URL.
-4. **Auth → SMTP Settings:** enable custom SMTP, so magic links aren't capped at the built-in mailer's ~2/hour:
-   - host `smtp.resend.com`, port `465`
-   - user `resend`, password: a Resend API key (step 4)
-   - sender `alerts@dipp.marcruemekorf.nl`, name `Dipp`
-
-   Then raise the email limit under Auth → Rate Limits.
-
-5. Copy the Project URL from the project's **Connect** dialog (it becomes `NEXT_PUBLIC_SUPABASE_URL`), and the keys from **Settings → API Keys**:
-   - the publishable key becomes `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
-   - the secret key becomes `SUPABASE_SECRET_KEY`, in Secret Manager and Trigger.dev
-6. Create an access token under **Account → Access Tokens**. It becomes `SUPABASE_ACCESS_TOKEN`.
-
-#### 4. Resend
-
-1. Add the domain `dipp.marcruemekorf.nl` (region `eu-west-1`).
-2. Add the records Resend shows (DKIM, SPF and the `send` MX) in Cloudflare, all **DNS only**, then verify.
-3. Create an API key with sending access, limited to that domain. It's `RESEND_API_KEY` in Secret Manager and Trigger.dev, and the SMTP password in Supabase. Two separate keys are fine too.
-
-#### 5. Trigger.dev
+#### 4. Trigger.dev
 
 1. Create a project. Its ref (`proj_…`) becomes the `TRIGGER_PROJECT_REF` variable. Put it in `.env.local` too if you run `pnpm trigger:dev`.
 2. Select the **Production** environment, open **API keys** → **New API key**, and choose **Deploy only** access. Trigger.dev shows the value once; it becomes `TRIGGER_ACCESS_TOKEN` ([docs](https://trigger.dev/docs/github-actions)). Unlike a personal access token, it doesn't expire or depend on your account.
@@ -241,7 +230,7 @@ Follow the steps in order: later steps need values from earlier ones. The Google
    - `EMAIL_FROM`
    - optionally `BROWSERLESS_TOKEN`
 
-#### 6. GitHub
+#### 5. GitHub
 
 Add the variables and secrets from the [table above](#variables). In the browser: the repository's Settings → Secrets and variables → Actions, on the **Variables** or **Secrets** tab. Or, from this repository's folder:
 
@@ -262,14 +251,25 @@ gh secret set SUPABASE_DB_PASSWORD
 gh secret set TRIGGER_ACCESS_TOKEN
 ```
 
-#### 7. First deploy
+#### 6. First deploy
 
-Run `gh workflow run deploy.yml`, follow it with `gh run watch`, then do the domain step (2). Check on the live site:
+Run `gh workflow run deploy.yml`, follow it with `gh run watch`, then set up the domain (section 7). Check on the live site:
 
 - sign in with a magic link
 - add an item from a real shop
 - share a list and open it signed out
 - an alert email arrives after a price check
+
+#### 7. The domain
+
+[Cloud Run domain mappings](https://docs.cloud.google.com/run/docs/mapping-custom-domains#run) are available in europe-west4. Google labels them Preview and not recommended for production, and recommends a load balancer instead, which costs money. For this app the mapping is enough. The service must exist, so do this **after the first deploy** (section 6). Until then the console has no `dipp` service to select.
+
+1. Go to Cloud Run → Domain mappings → Add mapping. Select the service `dipp` and choose "Verify a new domain".
+2. Enter `marcruemekorf.nl` as the base domain. Search Console opens and asks for a TXT record: add it in Cloudflare, verify, then click "Continue verification and close".
+3. Map `dipp.marcruemekorf.nl`. The console shows the DNS records to add; you can find them later under the mapping's ⋮ menu → DNS records. Add them in Cloudflare with the proxy status set to **DNS only** (grey cloud).
+4. Google issues the certificate, which usually takes about 15 minutes and at most 24 hours. Because the record is DNS-only, Cloudflare's "Always Use HTTPS" doesn't apply; Google's certificate handles HTTPS.
+
+**Fallback** if domain mappings are ever unavailable: put [Firebase Hosting](https://firebase.google.com/docs/hosting/cloud-run) in front. Add the project in Firebase, use a `firebase.json` with `"rewrites": [{ "source": "**", "run": { "serviceId": "dipp", "region": "europe-west4" } }]`, deploy it with `firebase deploy --only hosting`, and connect the custom domain in Firebase Hosting with the records it shows (DNS only in Cloudflare too).
 
 ### Testing the image locally
 
