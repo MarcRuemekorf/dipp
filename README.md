@@ -86,27 +86,29 @@ Cloud Run keeps at most one instance (`--max-instances=1`). The Next.js cache li
 
 `NEXT_PUBLIC_*` values are inlined into the build (server code included), so changing one needs a new deploy. Runtime secrets are read when an instance starts.
 
-| Name                                   | Where                         | Used for                                                        |
-| -------------------------------------- | ----------------------------- | --------------------------------------------------------------- |
-| `NEXT_PUBLIC_SITE_URL`                 | GitHub variable (build time)  | `https://dipp.marcruemekorf.nl`: magic-link redirects           |
-| `NEXT_PUBLIC_SUPABASE_URL`             | GitHub variable (build time)  | `https://<project-ref>.supabase.co`                             |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | GitHub variable (build time)  | Supabase publishable key (`sb_publishable_…`)                   |
-| `SUPABASE_SECRET_KEY`                  | Secret Manager (runtime)      | Supabase secret key (`sb_secret_…`), server only                |
-| `RESEND_API_KEY`                       | Secret Manager (runtime)      | sending alert emails                                            |
-| `EMAIL_FROM`                           | Secret Manager (runtime)      | `Dipp <alerts@dipp.marcruemekorf.nl>`                           |
-| `BROWSERLESS_TOKEN`                    | Secret Manager (runtime)      | optional layer 2 scraping; only with `BROWSERLESS_ENABLED`      |
-| `BROWSERLESS_ENABLED`                  | GitHub variable (deploy only) | `true` to mount `BROWSERLESS_TOKEN`; leave unset otherwise      |
-| `GCP_PROJECT_ID`                       | GitHub variable (deploy only) | Google Cloud project ID, part of the image path                 |
-| `GCP_WORKLOAD_IDENTITY_PROVIDER`       | GitHub variable (deploy only) | `projects/<number>/locations/global/workloadIdentityPools/…`    |
-| `GCP_SERVICE_ACCOUNT`                  | GitHub variable (deploy only) | `dipp-deploy@<project>.iam.gserviceaccount.com`                 |
-| `GCP_RUNTIME_SERVICE_ACCOUNT`          | GitHub variable (deploy only) | `dipp-run@<project>.iam.gserviceaccount.com`, Cloud Run runs as |
-| `SUPABASE_PROJECT_REF`                 | GitHub variable (deploy only) | the live project to push migrations to                          |
-| `SUPABASE_ACCESS_TOKEN`                | GitHub secret (deploy only)   | Supabase CLI login                                              |
-| `SUPABASE_DB_PASSWORD`                 | GitHub secret (deploy only)   | the live database's password, for `db push`                     |
-| `TRIGGER_PROJECT_REF`                  | GitHub variable (deploy only) | Trigger.dev project (`proj_…`)                                  |
-| `TRIGGER_ACCESS_TOKEN`                 | GitHub secret (deploy only)   | Trigger.dev personal access token (`tr_pat_…`)                  |
+You don't set these up front. Each setup step below tells you which values it gives you, and where to put them. This table lists them all in one place:
 
-The Trigger.dev tasks have their own copy of the runtime values (see [Trigger.dev](#5-triggerdev)).
+| Name                                   | Value (where to get it)                                                                                                             | Set in                                                                                                                                                  |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SITE_URL`                 | `https://dipp.marcruemekorf.nl`                                                                                                     | GitHub variable ([GitHub](#6-github)), Trigger.dev ([Trigger.dev](#5-triggerdev))                                                                       |
+| `NEXT_PUBLIC_SUPABASE_URL`             | Supabase → the project's **Connect** dialog → Project URL (`https://<project-ref>.supabase.co`)                                     | GitHub variable ([GitHub](#6-github)), Trigger.dev ([Trigger.dev](#5-triggerdev))                                                                       |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase → Settings → API Keys, publishable key (`sb_publishable_…`)                                                                | GitHub variable ([GitHub](#6-github))                                                                                                                   |
+| `SUPABASE_SECRET_KEY`                  | Supabase → Settings → API Keys, secret key (`sb_secret_…`)                                                                          | Secret Manager ([Google Cloud](#1-google-cloud), step 11), Trigger.dev ([Trigger.dev](#5-triggerdev))                                                   |
+| `RESEND_API_KEY`                       | Resend → API Keys ([Resend](#4-resend))                                                                                             | Secret Manager ([Google Cloud](#1-google-cloud), step 11), Trigger.dev ([Trigger.dev](#5-triggerdev)), Supabase SMTP password ([Supabase](#3-supabase)) |
+| `EMAIL_FROM`                           | `Dipp <alerts@dipp.marcruemekorf.nl>`                                                                                               | Secret Manager ([Google Cloud](#1-google-cloud), step 11), Trigger.dev ([Trigger.dev](#5-triggerdev))                                                   |
+| `BROWSERLESS_TOKEN`                    | your browserless.io account (optional)                                                                                              | Secret Manager ([Google Cloud](#1-google-cloud), step 11), Trigger.dev ([Trigger.dev](#5-triggerdev))                                                   |
+| `BROWSERLESS_ENABLED`                  | `true` when `BROWSERLESS_TOKEN` exists; otherwise leave it unset                                                                    | GitHub variable ([GitHub](#6-github))                                                                                                                   |
+| `GCP_PROJECT_ID`                       | the project ID on the Google Cloud dashboard ([Google Cloud](#1-google-cloud), step 1)                                              | GitHub variable ([GitHub](#6-github))                                                                                                                   |
+| `GCP_WORKLOAD_IDENTITY_PROVIDER`       | `projects/<project-number>/locations/global/workloadIdentityPools/github/providers/dipp` ([Google Cloud](#1-google-cloud), step 10) | GitHub variable ([GitHub](#6-github))                                                                                                                   |
+| `GCP_SERVICE_ACCOUNT`                  | `dipp-deploy@<project-id>.iam.gserviceaccount.com` ([Google Cloud](#1-google-cloud), step 7)                                        | GitHub variable ([GitHub](#6-github))                                                                                                                   |
+| `GCP_RUNTIME_SERVICE_ACCOUNT`          | `dipp-run@<project-id>.iam.gserviceaccount.com` ([Google Cloud](#1-google-cloud), step 7)                                           | GitHub variable ([GitHub](#6-github))                                                                                                                   |
+| `SUPABASE_PROJECT_REF`                 | Supabase → Settings → General, project ID                                                                                           | GitHub variable ([GitHub](#6-github))                                                                                                                   |
+| `SUPABASE_ACCESS_TOKEN`                | Supabase → Account → Access Tokens                                                                                                  | GitHub secret ([GitHub](#6-github))                                                                                                                     |
+| `SUPABASE_DB_PASSWORD`                 | the database password you chose when creating the Supabase project                                                                  | GitHub secret ([GitHub](#6-github))                                                                                                                     |
+| `TRIGGER_PROJECT_REF`                  | Trigger.dev → Project settings (`proj_…`)                                                                                           | GitHub variable ([GitHub](#6-github))                                                                                                                   |
+| `TRIGGER_ACCESS_TOKEN`                 | Trigger.dev → Production environment → API keys → New API key, **Deploy only** access                                               | GitHub secret ([GitHub](#6-github))                                                                                                                     |
+
+The Trigger.dev tasks run outside Cloud Run, so they need their own copy of the runtime values.
 
 No secret is in the repo or the image. GitHub signs in to Google Cloud with Workload Identity Federation, so there is no service-account key file either.
 
@@ -216,7 +218,7 @@ Follow the steps in order: later steps need values from earlier ones. The Google
 
    Then raise the email limit under Auth → Rate Limits.
 
-5. Copy the keys from **Project Settings → API Keys**:
+5. Copy the Project URL from the project's **Connect** dialog (it becomes `NEXT_PUBLIC_SUPABASE_URL`), and the keys from **Settings → API Keys**:
    - the publishable key becomes `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
    - the secret key becomes `SUPABASE_SECRET_KEY`, in Secret Manager and Trigger.dev
 6. Create an access token under **Account → Access Tokens**. It becomes `SUPABASE_ACCESS_TOKEN`.
@@ -230,7 +232,7 @@ Follow the steps in order: later steps need values from earlier ones. The Google
 #### 5. Trigger.dev
 
 1. Create a project. Its ref (`proj_…`) becomes the `TRIGGER_PROJECT_REF` variable. Put it in `.env.local` too if you run `pnpm trigger:dev`.
-2. Create a personal access token under **Account → Tokens**. It becomes `TRIGGER_ACCESS_TOKEN`.
+2. Select the **Production** environment, open **API keys** → **New API key**, and choose **Deploy only** access. Trigger.dev shows the value once; it becomes `TRIGGER_ACCESS_TOKEN` ([docs](https://trigger.dev/docs/github-actions)). Unlike a personal access token, it doesn't expire or depend on your account.
 3. In the **Production** environment's variables, add:
    - `NEXT_PUBLIC_SITE_URL` (`https://dipp.marcruemekorf.nl`, used in email links)
    - `NEXT_PUBLIC_SUPABASE_URL`
@@ -241,7 +243,7 @@ Follow the steps in order: later steps need values from earlier ones. The Google
 
 #### 6. GitHub
 
-Add the variables and secrets from the [table above](#variables):
+Add the variables and secrets from the [table above](#variables). In the browser: the repository's Settings → Secrets and variables → Actions, on the **Variables** or **Secrets** tab. Or, from this repository's folder:
 
 ```bash
 gh variable set NEXT_PUBLIC_SITE_URL --body "https://dipp.marcruemekorf.nl"
