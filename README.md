@@ -153,15 +153,15 @@ Follow the steps in order: later steps need values from earlier ones. The Google
 
    A keep policy only protects images; the delete policy is what removes them. Choose **Delete artifacts** rather than Dry run. Policies run about once a day.
 
-7. **[Create two service accounts](https://docs.cloud.google.com/iam/docs/service-accounts-create#creating)** under IAM & Admin → Service accounts: `dipp-deploy` and `dipp-run`. Skip the optional role steps; the roles follow below.
-8. **Grant the roles.** The principal is always the service account's email, `dipp-deploy@<project-id>.iam.gserviceaccount.com` or `dipp-run@<project-id>.iam.gserviceaccount.com`. Copy it from the Email column under IAM & Admin → Service accounts.
+7. **[Create the two service accounts](https://docs.cloud.google.com/iam/docs/service-accounts-create#creating)**, `dipp-run` first, under IAM & Admin → Service accounts → Create service account. Give each its project role in the wizard's "Grant this service account access to project" step, and leave the last step ("Grant users access") empty:
+   - `dipp-run`, which the app runs as: **Secret Manager Secret Accessor**
+   - `dipp-deploy`, which GitHub Actions acts as: **Cloud Run Admin**. Admin rather than Developer, because making the service public needs `run.services.setIamPolicy`.
 
-   | Principal (gets the role) | Role                           | Granted on (the page you open)                                                                                                                                                                                                                                            |
-   | ------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-   | `dipp-deploy`             | Cloud Run Admin                | [IAM → Grant access](https://docs.cloud.google.com/iam/docs/grant-role-console#grant_an_iam_role) (project). Admin rather than Developer: making the service public needs `run.services.setIamPolicy`.                                                                    |
-   | `dipp-deploy`             | Artifact Registry Writer       | [Repository `dipp` → Permissions → Add principal](https://docs.cloud.google.com/artifact-registry/docs/access-control#grant-repo)                                                                                                                                         |
-   | `dipp-deploy`             | Service Account User           | [Service account `dipp-run` → Permissions → Grant access](https://docs.cloud.google.com/iam/docs/manage-access-service-accounts#grant-single-role), so `dipp-deploy` may deploy a service that runs as `dipp-run`. The role goes **on** `dipp-run`, **to** `dipp-deploy`. |
-   | `dipp-run`                | Secret Manager Secret Accessor | [IAM → Grant access](https://docs.cloud.google.com/iam/docs/grant-role-console#grant_an_iam_role) (project), or per secret from its info panel ([docs](https://docs.cloud.google.com/secret-manager/docs/manage-access-to-secrets))                                       |
+   Forgot a role? Add it under IAM → [Grant access](https://docs.cloud.google.com/iam/docs/grant-role-console#grant_an_iam_role), with the service account's email as the principal.
+
+8. **Give `dipp-deploy` two more roles,** now that both accounts exist. In both cases the principal is `dipp-deploy@<project-id>.iam.gserviceaccount.com`, from the Email column under Service accounts.
+   - **Artifact Registry Writer** on the repository: Artifact Registry → `dipp` → Permissions → [Add principal](https://docs.cloud.google.com/artifact-registry/docs/access-control#grant-repo). This lets it push images.
+   - **Service Account User** on `dipp-run`: Service accounts → `dipp-run` → Permissions → [Grant access](https://docs.cloud.google.com/iam/docs/manage-access-service-accounts#grant-single-role). This lets it deploy a service that runs as `dipp-run`. The role goes **on** `dipp-run`, **to** `dipp-deploy`.
 
 9. **[Set up Workload Identity Federation](https://docs.cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines#create_the_workload_identity_pool_and_provider)** so GitHub can act as `dipp-deploy` without a key file. Go to IAM & Admin → Workload Identity Federation → Create pool:
    - **pool:** name `github`
